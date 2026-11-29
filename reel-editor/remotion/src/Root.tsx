@@ -4,6 +4,7 @@ import {Scoreboard, scoreboardDefaults} from './Scoreboard';
 import {GoalMeter, meterDefaults} from './GoalMeter';
 import {Card, cardDefaults} from './Card';
 import {HookTitle, hookDefaults} from './HookTitle';
+import {Timeline, timelineDefaults} from './Timeline';
 
 // Every composition is 1080x1920 @30 with a transparent background. render.py renders them as PNG sequences
 // (props passed per reel from edit.json "remotion" entries) and overlays them at their start time.
@@ -19,5 +20,7 @@ export const Root: React.FC = () => (
                  durationInFrames={60} defaultProps={hookDefaults} calculateMetadata={dur} />
     <Composition id="Card" component={Card as any} width={1080} height={1920} fps={30}
                  durationInFrames={90} defaultProps={cardDefaults} calculateMetadata={dur} />
+    <Composition id="Timeline" component={Timeline as any} width={1080} height={1920} fps={30}
+                 durationInFrames={180} defaultProps={timelineDefaults} calculateMetadata={dur} />
   </>
 );
