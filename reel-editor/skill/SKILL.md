@@ -373,3 +373,18 @@ Don't put a hero caption and a stat on the same moment — pick one.
 - Code changes: commit from a scratchpad clone of github.com/jfeelio/buying-hero-bot with
   `-c user.name=Jorge -c user.email=jorge@buyinghero.com`; never commit sfx/, .pixabay_key,
   node_modules/, work/ or any reel content.
+
+## Screen shares and bank screenshots: blur private info (Jorge 11-29)
+- **Phone-filmed screen shares (CRM / call logs):** `python screenblur.py build/raw_original.mov build/raw_blurred.mov <t0> <t1>`
+  uses local Windows OCR on every frame. It blurs every word except timestamps, dates, durations and app labels (inverted
+  logic, so anything unrecognised is hidden) and holds each box for ±4 frames. Then run the QA pass:
+  `python screenblur.py --qa build/raw_blurred.mov <t0> <t1> "<names,numbers,street # ...>"` must report 0 hits.
+  Don't put "202"-style fragments in the list; they also match the year "2026" in timestamps. Copy the result to raw.mov
+  only after QA passes. Keep the original at build/raw_original.mov.
+- **Bank / wire screenshots:** keep only the date, "FEDWIRE CREDIT", "ASSG FEE" and the deposit amount. Blur the attorney,
+  Jorge's name and address, account and routing numbers, matter numbers, the property address, IMAD/TRN and the running
+  balance. Re-OCR to verify. Show them as a full-frame proof card (navy background, gold ring around the amount,
+  "Our results. Not a promise."). Never put these images in remotion/public; Dev is a public repo.
+- If a wire doesn't match the spoken number, show the real wire. Rounding down is the safe direction, but tell Jorge.
+- **A/V sync:** auto lip-sync measurement was unreliable (beard plus syllable-rate aliasing). Only shift audio when
+  bilabial-event checks agree across segments. Jorge 11-29: "if anything just leave the audio and video the same."
