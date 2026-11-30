@@ -178,6 +178,49 @@ def page(m, narr, author):
             title, c["n"], c["appointment"], c["kept"], c["offer"], "" if c["offer"] == 1 else "s",
             ", ".join("%s %d" % x for x in c["by"]))
         return head + table(["Qualified", "By", "Seller · property", "Status now", "Appt", "Kept", "Offer"], rows)
+    # qualified rate by marketing channel (cohort of the week's new leads)
+    chm = m.get("channels") or {}
+    def frac(q, n):
+        return "%d of %d" % (q, n) if n else '<span class="dim">–</span>'
+    def rate(q, n, strong=False):
+        if not n:
+            return '<span class="dim">–</span>'
+        v = round(100 * q / n)
+        txt = "<strong>%d%%</strong>" % v if strong else "%d%%" % v
+        cls = "up" if v >= 35 else ("down" if v < 15 else "")
+        return '<span class="%s">%s</span>' % (cls, txt) if cls else txt
+    def prev_cell(p, dim=False):
+        if not p or not p.get("new"):
+            return '<span class="dim">–</span>'
+        if dim:
+            return '<span class="dim">%s</span>' % frac(p["qualified"], p["new"])
+        return rate(p["qualified"], p["new"]) + ' <span class="dim">(%s)</span>' % frac(p["qualified"], p["new"])
+    chan_tbl = ""
+    if chm.get("this", {}).get("channels"):
+        prev_ch = {c["channel"]: c for c in chm.get("prior", {}).get("channels", [])}
+        prev_cp = {r["campaign"]: r for c in chm.get("prior", {}).get("channels", []) for r in c["campaigns"]}
+        rows = []
+        for c in chm["this"]["channels"]:
+            rows.append(["<strong>%s</strong>" % e(c["channel"]), "<strong>%d</strong>" % c["new"],
+                         "<strong>%d</strong>" % c["qualified"], rate(c["qualified"], c["new"], True),
+                         c["appointment"], c["offer"], c["dead"], prev_cell(prev_ch.get(c["channel"]))])
+            if len(c["campaigns"]) > 1 or c["campaigns"][0]["campaign"] != c["channel"]:
+                for r in c["campaigns"]:
+                    rows.append(['<span class="dim">&nbsp;&nbsp;&nbsp;%s</span>' % e(r["campaign"]), r["new"], r["qualified"],
+                                 rate(r["qualified"], r["new"]), r["appointment"], r["offer"], r["dead"],
+                                 prev_cell(prev_cp.get(r["campaign"]), dim=True)])
+        ct, ctp = chm["this"]["total"], chm.get("prior", {}).get("total", {})
+        chan_tbl = ('<h3 class="sub">Qualified rate by marketing channel</h3><p class="dim">Of the leads that came in this '
+                    'week, how many are flagged qualified now, and how far they got. New leads only, so it can differ from '
+                    'the qualified total above, which also counts older leads qualified this week. One lead moves a small '
+                    'campaign&rsquo;s rate a lot, so judge campaigns over several weeks.%s</p>' % (
+                    " %d test record%s left out." % (chm["this"].get("tests_excluded", 0), "" if chm["this"].get("tests_excluded") == 1 else "s")
+                    if chm["this"].get("tests_excluded") else "") +
+                    table(["Channel · campaign", "New", "Qualified", "Qualified %", "Appt", "Offer", "Dead now",
+                           P["label"]], rows,
+                          total=["Total", ct["new"], ct["qualified"], rate(ct["qualified"], ct["new"], True),
+                                 ct["appointment"], ct["offer"], ct["dead"], prev_cell(ctp)],
+                          numeric=(1, 2, 3, 4, 5, 6, 7)))
     coh = m["qualified_cohorts"]
     cohort_block = cohort_html(coh["prior"], "Previous week’s qualified leads, followed to today") +         cohort_html(coh["this"], "This week’s qualified leads so far")
 
@@ -324,7 +367,7 @@ def page(m, narr, author):
 </header>
 <section><p class="kicker">The headline</p><h2>%(lead_title)s</h2>%(trend)s%(lead)s</section>
 <section><p class="kicker">Qualified-lead funnel</p><h2>From qualified lead to offer</h2>
-<p class="dim">Qualified means REsimpli&rsquo;s own flag, set automatically when a lead moves from New Leads to Discovery Done.</p>%(fun)s%(coh)s
+<p class="dim">Qualified means REsimpli&rsquo;s own flag, set automatically when a lead moves from New Leads to Discovery Done.</p>%(fun)s%(chan)s%(coh)s
 <h3 class="sub">Kept vs not kept</h3>%(kept_tbl)s
 <h3 class="sub">Appointments missing key fields</h3>%(miss_tbl)s%(c_fun)s</section>
 <section><p class="kicker">Appointments</p><h2>%(n_appt)d appointments, %(kept)d kept, %(noout)d not recorded</h2>%(appt)s%(fmt)s%(c_appt)s</section>
@@ -350,7 +393,7 @@ def page(m, narr, author):
         "n_new": t["new_leads"], "src": src_tbl, "method": e(method), "ppc": ppc_line, "speed": speed_tbl,
         "miss": miss_html, "c_in": callouts(narr, "intake"), "fu_n": t["followup_leads"], "fu_t": t["followup_touched"],
         "fu": fu_tbl, "c_fu": callouts(narr, "followup"), "acts": acts, "ppl": ppl_tbl, "days": day_tbl, "lm": lm_tbl,
-        "c_calls": callouts(narr, "calls"), "fun": fun_tbl, "coh": cohort_block, "kept_tbl": kept_tbl,
+        "c_calls": callouts(narr, "calls"), "fun": fun_tbl, "chan": chan_tbl, "coh": cohort_block, "kept_tbl": kept_tbl,
         "miss_tbl": miss_tbl, "c_fun": callouts(narr, "funnel"), "gen": e(m["generated"]), "scope": e(m["scope_note"]),
         "author": "Claude" if author.startswith("claude") else "rule-based fallback (%s)" % e(author),
     }

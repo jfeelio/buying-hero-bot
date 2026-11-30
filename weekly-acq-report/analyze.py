@@ -394,6 +394,64 @@ def analyze(raw, week_start, now=None):
         return sum(1 for x in raw["appointments"] if a <= (x.get("createdAt") or 0) < b)
 
     q_this, q_prev = cohort(ws, we), cohort(pws, ws)
+
+    # ---------------------------------------------------------------- qualified rate by marketing channel
+    # Cohort view: of the leads CREATED in the window, how many are flagged qualified now (and how far they got).
+    # Differs from the headline "qualified" count, which is every lead qualified in the window, old or new.
+    def channel_of(src):
+        s_ = (src or "").lower()
+        if "ppc" in s_ or "google" in s_:
+            return "PPC (Google)"
+        if "levelup" in s_ or "facebook" in s_:
+            return "Facebook (LevelUp)"
+        if "probate" in s_ or "foreclosure" in s_ or "tax deed" in s_:
+            return "Probate / foreclosure mail"
+        if s_.startswith("dmf") or "airmail" in s_ or "mail" in s_ or "rei print" in s_:
+            return "Direct mail"
+        if "website" in s_ or "seo" in s_:
+            return "Website"
+        if "chatgpt" in s_ or "voice ai" in s_:
+            return "AI (ChatGPT / Voice AI)"
+        return "Other" if s_ else "Unknown"
+
+    def qualified_now(lid):
+        state = False
+        for r in sorted(acts.get(lid, []), key=lambda r: r["createdAt"]):
+            c = clean(r.get("comment"))
+            if c == "Lead Marked Qualified":
+                state = True
+            elif c == "Lead Marked Unqualified":
+                state = False
+        return state
+
+    def by_channel(a, b):
+        camps, tests = {}, 0
+        for l in new_between(a, b):
+            lid, src = l["_id"], l.get("marketingTitle") or "Unknown"
+            if re.search(r"\btest\b", "%s %s" % (lead_view(lid)["seller"] or "", l.get("address") or ""), re.I):
+                tests += 1   # test records (e.g. "Test Lead Bolt") would drag a campaign's rate down
+                continue
+            r = camps.setdefault(src, {"campaign": src, "channel": channel_of(src), "new": 0, "qualified": 0,
+                                       "appointment": 0, "offer": 0, "dead": 0})
+            r["new"] += 1
+            r["qualified"] += int(qualified_now(lid))
+            r["appointment"] += int(bool(appt_after(lid, l["createdAt"])))
+            r["offer"] += int(offer_after(lid, l["createdAt"]))
+            r["dead"] += int("dead" in status_title(l.get("mainStatusTitle")).lower())
+        chans = {}
+        for r in camps.values():
+            c = chans.setdefault(r["channel"], {"channel": r["channel"], "new": 0, "qualified": 0, "appointment": 0,
+                                                "offer": 0, "dead": 0, "campaigns": []})
+            for k in ("new", "qualified", "appointment", "offer", "dead"):
+                c[k] += r[k]
+            c["campaigns"].append(r)
+        for c in chans.values():
+            c["campaigns"].sort(key=lambda r: (-r["new"], r["campaign"]))
+        out = sorted(chans.values(), key=lambda c: (-c["new"], c["channel"]))
+        tot = {k: sum(c[k] for c in out) for k in ("new", "qualified", "appointment", "offer", "dead")}
+        return {"channels": out, "total": tot, "tests_excluded": tests}
+
+    ch_this, ch_prev = by_channel(ws, we), by_channel(pws, ws)
     ab_this, ab_prev = appt_block(ws, we), appt_block(pws, ws)
     funnel = []
     for key, a, b, q, ab, offs in (("prior", pws, ws, q_prev, ab_prev, prev_offers),
@@ -451,6 +509,7 @@ def analyze(raw, week_start, now=None):
         "hygiene": hygiene,
         "funnel": funnel,
         "qualified_cohorts": {"prior": q_prev, "this": q_this},
+        "channels": {"prior": ch_prev, "this": ch_this},
         "appointment_quality": {"prior": ab_prev, "this": ab_this},
         "scope_note": "Active + Cold leads only (%d leads); Dead leads excluded except appointment leads."
                       % sum(1 for l in leads.values() if l.get("mainStatusId") in scope_ids),
