@@ -129,9 +129,9 @@ def page(m, narr, author):
         tile("Appts · %s" % mo["name"][:3], mo["appointments"], "%s · %d kept" % (mo["label"], mo["kept"])),
         tile("Kept · week", t["kept"], "%d with no outcome" % t["no_outcome"] if t["no_outcome"] else "all recorded",
              "good" if t["kept"] else "flag"),
-        tile("Offers made", t["offers"], "%s last week" % prev.get("offers", "–"),
+        tile("Offers made", t["offers"], "%s previous week" % prev.get("offers", "–"),
              "flag" if prev.get("offers") and t["offers"] < prev["offers"] else "good"),
-        tile("Qualified", fz["this"]["qualified"], "%d last week" % fz["prior"]["qualified"],
+        tile("Qualified", fz["this"]["qualified"], "%d previous week" % fz["prior"]["qualified"],
              "flag" if fz["this"]["qualified"] < fz["prior"]["qualified"] else "good"),
         tile("New leads", t["new_leads"], " · ".join(str(trend[k]["new_leads"]) for k in ("prior-2", "prior") if k in trend) + " prior weeks",
              "good"),
@@ -179,7 +179,7 @@ def page(m, narr, author):
             ", ".join("%s %d" % x for x in c["by"]))
         return head + table(["Qualified", "By", "Seller · property", "Status now", "Appt", "Kept", "Offer"], rows)
     coh = m["qualified_cohorts"]
-    cohort_block = cohort_html(coh["prior"], "Last week’s qualified leads, followed to today") +         cohort_html(coh["this"], "This week’s qualified leads so far")
+    cohort_block = cohort_html(coh["prior"], "Previous week’s qualified leads, followed to today") +         cohort_html(coh["this"], "This week’s qualified leads so far")
 
     aq = m["appointment_quality"]
     def kv(b, k):
@@ -284,13 +284,13 @@ def page(m, narr, author):
         last = prev_by.get(n, 0)
         chg = ""
         if last and p["out"] < last * 0.5:
-            chg = ' <span class="down">(%d last wk)</span>' % last
+            chg = ' <span class="down">(%d previous week)</span>' % last
         elif last:
             chg = ' <span class="dim">(%d)</span>' % last
         ppl_rows.append([e(n), "%d%s" % (p["out"], chg), p["leads"], p["in"],
                          "%d%s" % (p["sms"], (" + %d auto" % p["auto_sms"]) if p["auto_sms"] else "")])
     ppl_rows.append(['<span class="dim">No rep attached</span>', "–", "–", c["unrouted_in"], "–"])
-    ppl_tbl = table(["Person", "Outbound calls (last week)", "Sellers called", "Inbound taken", "Texts sent"], ppl_rows,
+    ppl_tbl = table(["Person", "Outbound calls (previous week)", "Sellers called", "Inbound taken", "Texts sent"], ppl_rows,
                     total=["Total", "%d (%d)" % (c["outbound"], c["prev_outbound"]), "–", c["inbound"], "–"],
                     numeric=(1, 2, 3, 4))
     mx = max([max(v["out"], v["in"]) for v in c["days"].values()] + [1])
@@ -369,7 +369,7 @@ def email_body(m, narr):
 <table style="border-collapse:collapse;margin:12px 0;font-size:13px">
 <tr><td style="padding:3px 14px 3px 0">Appointments this week</td><td><strong>%d</strong> (%d sellers, %d kept, %d cancelled, %d no outcome)</td></tr>
 <tr><td style="padding:3px 14px 3px 0">Appointments in %s to date</td><td><strong>%d</strong> (%s, %d kept)</td></tr>
-<tr><td style="padding:3px 14px 3px 0">Qualified leads</td><td><strong>%d</strong> (last week %d)</td></tr>
+<tr><td style="padding:3px 14px 3px 0">Qualified leads</td><td><strong>%d</strong> (previous week %d)</td></tr>
 <tr><td style="padding:3px 14px 3px 0">Offers made</td><td><strong>%d</strong></td></tr>
 <tr><td style="padding:3px 14px 3px 0">New leads</td><td><strong>%d</strong></td></tr>
 <tr><td style="padding:3px 14px 3px 0">Follow-up touched</td><td><strong>%d of %d</strong></td></tr></table>

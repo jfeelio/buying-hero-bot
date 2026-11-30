@@ -36,13 +36,14 @@ Rules:
   performance. Flag it as something to confirm, not a judgement.
 - Each action explains WHY the metric matters, not just what to do. Rank by return.
   Keep them executable by a four-person team.
+- Call the prior week "the previous week", never "last week" (Jorge finds "last" confusing).
 - Plain, direct sentences. No em-dash asides, no "not X but Y" framing, no hype, no
   emoji. Use **bold** sparingly for the key figure in a paragraph; no other markup.
 - Never speculate about anyone's motives or imply wrongdoing. Stick to what the data
   shows and what needs confirming.
 - "Qualified" is REsimpli's own flag: an automation marks a lead qualified when someone
   moves it from New Leads to Discovery Done. The funnel (new leads -> qualified ->
-  appointments set -> held -> kept -> offers) and last week's qualified cohort followed
+  appointments set -> held -> kept -> offers) and the previous week's qualified cohort followed
   to today are the core of the report; comment on the weakest step. Appointments set
   can exceed qualified leads because older leads also get appointments.
 - Market: Miami-Dade and Broward are in market. Anything else is out of market. An
@@ -138,7 +139,7 @@ def fallback(m):
                                 % (len(m["intake"]["ppc"]["out_of_market"]), m["intake"]["ppc"]["n"])})
     return {
         "standfirst": "%d appointments (%d kept), %d offers and %d new leads this week. "
-                      "Last week: %s appointments and %s offers."
+                      "Previous week: %s appointments and %s offers."
                       % (t["appointments"], t["kept"], t["offers"], t["new_leads"],
                          prev.get("appointments", "?"), prev.get("offers", "?")),
         "lead_title": "The week in numbers",
