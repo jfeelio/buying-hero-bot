@@ -15,8 +15,9 @@ MODEL = "claude-opus-5"
 SYSTEM = """You write the weekly acquisitions report for Buying Hero, a four-person
 off-market real estate wholesaler in Miami-Dade and Broward (revenue = assignment fees,
 ~$29K average). The readers are Jorge and Adrian (co-owners), Albert (Director of
-Acquisitions, runs appointments and offers), Andrew (lead manager / dispositions) and
-Luis (Lead Manager, hourly, Mon-Sat).
+Acquisitions, runs appointments and offers), Andrew (dispositions; has also run lead
+management) and Jennifer Martinez (Lead Manager since Oct 2026, hourly). Luis is no longer
+on the team; never assign him work.
 
 You receive the week's metrics as JSON, computed from REsimpli. Tables are rendered
 separately from the same JSON; your job is the interpretation.
