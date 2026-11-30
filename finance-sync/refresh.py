@@ -20,7 +20,9 @@ Under Contract for anything else stays; the status column shows the new status
 and the Flag column asks for a review.
 
 Source fields: lead/details -> leadData.analyticsInfo.{underContractDate,
-closingDate, assignmentFee} (epoch ms / dollars).
+assignmentContractDate, closingDate, assignmentFee} (epoch ms / dollars).
+Expected close = assignmentContractDate, which REsimpli shows as the "Expected Profit" date (when
+we get paid; Jorge updates that one), falling back to closingDate ("Sch. Closing Date") when blank.
 
 This repo is PUBLIC: log counts only, never seller names, addresses or money.
 
@@ -78,7 +80,7 @@ def under_contract():
         ld = post("lead/details", {"leadId": x["_id"]})["data"]["leadData"]
         a = ld.get("analyticsInfo") or {}
         out[x["_id"]] = {"seller": seller(ld), "property": ld.get("address") or "",
-                         "uc": day(a.get("underContractDate")), "close": day(a.get("closingDate")),
+                         "uc": day(a.get("underContractDate")), "close": day(a.get("assignmentContractDate") or a.get("closingDate")),
                          "fee": a.get("assignmentFee") or ""}
     return out
 
