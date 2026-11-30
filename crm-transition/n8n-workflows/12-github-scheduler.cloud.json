@@ -1,11 +1,8 @@
 {
- "updatedAt": "2026-10-09T00:54:26.781Z",
- "createdAt": "2026-10-06T16:06:47.845Z",
  "id": "ghscheduler0001",
  "name": "12 - GitHub job scheduler (on-time starts)",
  "description": null,
  "active": true,
- "isArchived": false,
  "nodes": [
   {
    "parameters": {
@@ -726,32 +723,8 @@
  "meta": null,
  "nodeGroups": [],
  "pinData": null,
- "versionId": "e6330230-a406-42dd-a33f-78846e4b0a8c",
- "activeVersionId": "e6330230-a406-42dd-a33f-78846e4b0a8c",
- "versionCounter": 3,
- "triggerCount": 9,
  "sourceWorkflowId": null,
  "tags": [],
- "shared": [
-  {
-   "updatedAt": "2026-10-06T16:06:47.845Z",
-   "createdAt": "2026-10-06T16:06:47.845Z",
-   "role": "workflow:owner",
-   "workflowId": "ghscheduler0001",
-   "projectId": "raSciFKznnsxULoQ",
-   "project": {
-    "updatedAt": "2026-07-14T19:04:45.206Z",
-    "createdAt": "2026-07-14T18:58:43.939Z",
-    "id": "raSciFKznnsxULoQ",
-    "name": "Jorge Siverio <jorge@buyinghero.com>",
-    "type": "personal",
-    "icon": null,
-    "description": null,
-    "customTelemetryTags": [],
-    "creatorId": "02f32cf1-537a-40d2-b642-48f118d8c93b"
-   }
-  }
- ],
  "versionMetadata": {
   "name": null,
   "description": null
