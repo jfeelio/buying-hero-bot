@@ -209,9 +209,39 @@ def get_property_by_owner_name(last_name: str, first_name: str = "") -> dict:
                 return True
         return False
 
-    candidates = [i for i in active if matches(i)]
+    # 2026-12-01: taking candidates[0] mailed heirs about strangers' houses (John RAYMOND Hill was matched to
+    # John CLIFFORD Hill; 161 of 368 cases were wrong or a coin flip). Now: (1) drop owners whose middle name or
+    # initial conflicts with the decedent's (court records carry the full name), (2) if more than one property
+    # still fits, skip the case rather than guess.
+    suffix = {"JR", "SR", "II", "III", "IV", "LE", "REM", "TR", "TRS", "EST", "JTRS", "ETAL"}
+    dec_mid = [t for t in _re.sub(r"[^A-Z\s]", " ", (first_name or "").upper()).split()[1:] if t not in suffix]
+
+    def owner_middle(owner):
+        """Middle tokens of the person on this owner line whose first name matches ("MICHAEL E GREENE &W CYDELLE")."""
+        for seg in _re.split(r"&W|&H|&|/|\bC/O\b|\bTRS\b|\bLE\b|\bREM\b|\bJTRS\b", owner):
+            t = _re.sub(r"[^A-Z\s'-]", " ", seg).split()
+            if fn_token in t:
+                return [x for x in t if x not in (fn_token, ln_upper) and x not in suffix]
+        return []
+
+    def middle_conflict(item):
+        if not dec_mid:
+            return False
+        for field in ("Owner1", "Owner2"):
+            owner = (item.get(field) or "").upper()
+            if ln_pattern.search(owner) and (fn_pattern is None or fn_pattern.search(owner)):
+                om = owner_middle(owner)
+                return bool(om) and not any(m[0] == d[0] for m in om for d in dec_mid)
+        return False
+
+    candidates = [i for i in active if matches(i) and not middle_conflict(i)]
     if not candidates:
-        logger.info(f"MDPA: no owner matching first+last name '{fn_token} {ln_upper}'")
+        logger.info(f"MDPA: no owner matching first+last name '{fn_token} {ln_upper}' (middle name checked)")
+        return EMPTY_RESULT.copy()
+    straps = {i.get("Strap") for i in candidates}
+    if len(straps) > 1:
+        logger.info(f"MDPA: {len(straps)} different properties belong to a '{fn_token} {ln_upper}' - ambiguous, "
+                    f"skipping rather than guessing")
         return EMPTY_RESULT.copy()
     best = candidates[0]
     strap = best.get("Strap", "")
