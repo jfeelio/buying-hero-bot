@@ -109,7 +109,9 @@ def frames(reel, name, *ts):
 
 
 def history(n=5):
-    reels = sorted(d for d in glob.glob(os.path.join(REELS, "*")) if os.path.exists(os.path.join(d, "edit.json")))
+    # posted reels move to D:/Reels/_Archive (2026-12-01); keep them in the history so graphics still rotate
+    dirs = glob.glob(os.path.join(REELS, "*")) + glob.glob(os.path.join(REELS, "_Archive", "*"))
+    reels = sorted((d for d in dirs if os.path.exists(os.path.join(d, "edit.json"))), key=os.path.basename)
     for d in reels[-int(n):]:
         e = json.load(open(os.path.join(d, "edit.json"), encoding="utf-8"))
         lists = [f"{l.get('style', 'x')}/{l.get('entrance', 'slide')}/{l.get('panel', 'dim')}" for l in e.get("lists", [])]
