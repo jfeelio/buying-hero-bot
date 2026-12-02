@@ -11,11 +11,16 @@ KEY = open(os.path.join(HERE, ".gemini_key")).read().strip()
 REF_DIR = "D:/Carousels/_source-photos"
 
 # Front-facing refs only: the two side-profile photos pulled the nose narrow/pointed (Jorge flagged it 2026-11-05).
-DEFAULT_REFS = ["10C89F39-A053-4860-981F-E24E2B709092.png", "IMG_0943_00.jpeg"]
+# 2026-12-02: Jorge sent a fresh front selfie after an idea-05 scene came out thin + grey ("doesn't look like me"); it leads.
+DEFAULT_REFS = ["jorge_car_selfie_2026-12-02.png", "10C89F39-A053-4860-981F-E24E2B709092.png", "IMG_0943_00.jpeg"]
 IDENTITY = ("Use the man in the reference photos as the subject. Keep his face, hairline, beard, skin tone, "
             "eye color and build exactly as in the references; it must be clearly recognizable as the same person. "
             "Copy his NOSE exactly: medium-wide with a soft, rounded, slightly bulbous tip and wide nostrils, straight "
-            "bridge - never narrow, pointed or slim. Fuller round cheeks; do not beautify or slim his face. "
+            "bridge - never narrow, pointed or slim. "
+            "Broad, full, rounded face with full cheeks and a wide jaw - never gaunt, slim or angular. "
+            "Hair: thick DARK BROWN hair with volume, swept up and back, slightly receding at the temples, only a few grey strands (not grey or salt-and-pepper overall). "
+            "Thick, dark, fairly straight eyebrows; dark brown eyes. Beard: full, dense, DARK beard and moustache, neatly trimmed, a little grey only on the chin. "
+            "Late 30s. Do not beautify, age, or slim him. "
             "Photorealistic, natural lighting, shot on a modern phone or DSLR, no text, no logos, no watermarks. "
             "Vertical 4:5 photo that fills the entire frame edge to edge (no borders, blank areas or empty bands). "
             "Keep his head below the top third so the upper area is calm real background (wall, sky) that can sit under headline text.")
