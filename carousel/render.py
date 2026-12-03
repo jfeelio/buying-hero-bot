@@ -21,7 +21,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, "..", "reel-editor", "fonts")
 HEADSHOT = "D:/Brand/jorge_headshot.png"
 HANDLE = "@jorgesiverio.rei"
-BRAND = "BH PROPERTIES"
+BRAND = "DEAL LAB"  # 2026-12-03: Jorge moved carousels from BH Properties to Deal Lab (education brand)
+_LOGO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "deal-lab-brand")
+# file names are inverted: "-dark" has white text (for dark backgrounds), "-light" has navy text (for light backgrounds)
+LOGO_ON_DARK = os.path.join(_LOGO_DIR, "deallab-logo-dark.png")
+LOGO_ON_LIGHT = os.path.join(_LOGO_DIR, "deallab-logo-light.png")
+
+
+def logo(on_dark, h=60, white=False):
+    im = Image.open(LOGO_ON_DARK if on_dark else LOGO_ON_LIGHT).convert("RGBA")
+    if white:  # blue theme: brand blue would vanish, so go all-white
+        im = Image.merge("RGBA", (*Image.new("RGB", im.size, (255, 255, 255)).split(), im.getchannel("A")))
+    return im.resize((round(im.width * h / im.height), h), Image.LANCZOS)
 
 W, H = 1080, 1350
 M = 84                                   # side margin
@@ -170,8 +181,8 @@ def chrome(img, i, n, photo=False, swipe=False):
     ink = WHITE if photo else TEXT
     acc = BLUE if photo else ACCENT
     # top: brand + page counter
-    d.text((M, 64), BRAND, font=F(24, "ExtraBold"), fill=(*ink, 230), anchor="lm")
-    d.rectangle((M, 84, M + 46, 89), fill=acc)
+    lg = logo(on_dark=sum(ink) > 380, white=(photo or NAVY == THEMES["blue"]["bg"]))
+    img.paste(lg, (M, 64 - lg.height // 2), lg)
     d.text((W - M, 64), f"{i}/{n}", font=F(24, "ExtraBold"), fill=(*ink, 200), anchor="rm")
     # bottom: mini headshot + handle, swipe hint
     av = circle(HEADSHOT, 56)
