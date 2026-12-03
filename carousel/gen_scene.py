@@ -17,8 +17,9 @@ IDENTITY = ("Use the man in the reference photos as the subject. Keep his face, 
             "eye color and build exactly as in the references; it must be clearly recognizable as the same person. "
             "Copy his NOSE exactly: medium-wide with a soft, rounded, slightly bulbous tip and wide nostrils, straight "
             "bridge - never narrow, pointed or slim. "
-            "Broad, full, rounded face with full cheeks and a wide jaw - never gaunt, slim or angular. "
-            "Hair: thick DARK BROWN hair with volume, swept up and back, slightly receding at the temples, only a few grey strands (not grey or salt-and-pepper overall). "
+            "Face widens toward full, fleshy lower cheeks and jowl area; fair skin - never gaunt, chiseled, slim or angular. "
+            "HAIRLINE IS THE KEY TELL: high, DEEPLY receding hairline with deep bare temple recessions (M-shape) and a large, tall forehead - never a low, full or straight hairline. "
+            "Hair: dark brown, swept up and back with volume on top, only a few grey strands (not grey or salt-and-pepper overall). "
             "Thick, dark, fairly straight eyebrows; dark brown eyes. Beard: full, dense, DARK beard and moustache, neatly trimmed, a little grey only on the chin. "
             "Late 30s. Do not beautify, age, or slim him. "
             "Photorealistic, natural lighting, shot on a modern phone or DSLR, no text, no logos, no watermarks. "
@@ -33,7 +34,18 @@ def b64img(path, max_side=1280):
     return {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(buf.getvalue()).decode()}}
 
 
-def generate(prompt, out, model="gemini-3-pro-image", refs=None):
+EDIT = ("Edit this exact photo of this man. Keep his head, face, hairline, hair, beard, skin and expression PIXEL-IDENTICAL - "
+        "do not redraw, regenerate, slim, smooth or beautify his face in any way. Change only what the instruction asks "
+        "(background, clothing, props, lighting continuity). Photorealistic, no text, no logos. "
+        "Output a vertical 4:5 photo filling the frame edge to edge, with calm background above his head for headline text.")
+
+
+def edit(base, prompt, out, model="gemini-3-pro-image"):
+    """Likeness-safe mode: start from a REAL photo and change everything except his face."""
+    return generate(prompt, out, model, refs=[base], identity=EDIT)
+
+
+def generate(prompt, out, model="gemini-3-pro-image", refs=None, identity=None):
     refs = refs or [os.path.join(REF_DIR, f) for f in DEFAULT_REFS]
     parts = [b64img(r) for r in refs] + [{"text": f"{IDENTITY}\n\nScene: {prompt}"}]
     body = {"contents": [{"parts": parts}],
@@ -63,5 +75,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("out"); ap.add_argument("prompt")
     ap.add_argument("--model", default="gemini-3-pro-image"); ap.add_argument("--refs", nargs="*")
+    ap.add_argument("--edit", help="real base photo to edit (keeps his actual face) - preferred for likeness")
     a = ap.parse_args()
-    generate(a.prompt, a.out, a.model, a.refs)
+    if a.edit:
+        edit(a.edit, a.prompt, a.out, a.model)
+    else:
+        generate(a.prompt, a.out, a.model, a.refs)
