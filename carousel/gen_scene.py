@@ -12,12 +12,13 @@ REF_DIR = "D:/Carousels/_source-photos"
 
 # Front-facing refs only: the two side-profile photos pulled the nose narrow/pointed (Jorge flagged it 2026-11-05).
 # 2026-12-02: Jorge sent a fresh front selfie after an idea-05 scene came out thin + grey ("doesn't look like me"); it leads.
-DEFAULT_REFS = ["jorge_car_selfie_2026-12-02.png", "10C89F39-A053-4860-981F-E24E2B709092.png", "IMG_0943_00.jpeg"]
+# 2026-12-03: car selfie (low wide angle) made him look heavy/old - replaced by the IMG_1698-1702 home-office set.
+DEFAULT_REFS = ["IMG_1701_00.jpeg", "IMG_1698_00.jpeg", "IMG_1700_00.jpeg"]
 IDENTITY = ("Use the man in the reference photos as the subject. Keep his face, hairline, beard, skin tone, "
             "eye color and build exactly as in the references; it must be clearly recognizable as the same person. "
             "Copy his NOSE exactly: medium-wide with a soft, rounded, slightly bulbous tip and wide nostrils, straight "
             "bridge - never narrow, pointed or slim. "
-            "Face widens toward full, fleshy lower cheeks and jowl area; fair skin - never gaunt, chiseled, slim or angular. "
+            "Oval face with a defined jawline under a neatly trimmed dark beard, slim neck, fair skin; youthful late 30s - never heavy, puffy, jowly or older-looking. "
             "HAIRLINE IS THE KEY TELL: high, DEEPLY receding hairline with deep bare temple recessions (M-shape) and a large, tall forehead - never a low, full or straight hairline. "
             "Hair: dark brown, swept up and back with volume on top, only a few grey strands (not grey or salt-and-pepper overall). "
             "Thick, dark, fairly straight eyebrows; dark brown eyes. Beard: full, dense, DARK beard and moustache, neatly trimmed, a little grey only on the chin. "
@@ -36,7 +37,7 @@ def b64img(path, max_side=1280):
 
 EDIT = ("Edit this exact photo of this man. Keep his head, face, hairline, hair, beard, skin and expression PIXEL-IDENTICAL - "
         "do not redraw, regenerate, slim, smooth or beautify his face in any way. Change only what the instruction asks "
-        "(background, clothing, props, lighting continuity). Photorealistic, no text, no logos. "
+        "(background, clothing, props, lighting continuity). Soft, flattering natural light. Never make him look heavier, puffier or older. Photorealistic, no text, no logos. "
         "Output a vertical 4:5 photo filling the frame edge to edge, with calm background above his head for headline text.")
 
 
