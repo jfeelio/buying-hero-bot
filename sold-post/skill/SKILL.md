@@ -59,10 +59,13 @@ straight from the homeowner". Frame everything as what the buyer gets.
 4. **Look at the output** (Read the PNG). Check: sign standing on ground/lawn and not covering
    the front door, headshot not over anything important, all text inside the frame.
 5. **Caption** → `caption.txt` + paste in chat: line 1 = the headline as a hook, then
-   "📍 City, FL" / ARV / Sold for / Equity spread for our investor, each on its own line, 1 short paragraph on how the deal happened (only facts Jorge
+   "📍 City, FL" / Est. ARV / Sold for / Equity spread for our investor, each on its own line, 1 short paragraph on how the deal happened (only facts Jorge
    gave or the standard model: locked up off-market → title/liens/condition checked → sent to
    a buyer on our list), a three-arrow "what our buyers get" block (vary
-   the wording each time), then **one CTA** from the rotation below (not always "DEALS"). 5–7 hashtags. Never invent days-to-close, rehab budgets,
+   the wording each time), then **one CTA** from the rotation below (not always "DEALS"), then this exact disclaimer line, then 5–7 hashtags:
+   `Photo edited to protect the seller's privacy. ARV is an estimate, not an appraisal.`
+   (Jorge 2026-12-06, liability: the photo is disguised and ARV is our estimate. The image label
+   says "EST. ARV". Never drop either.) Never invent days-to-close, rehab budgets,
    ARVs, or buyer quotes he didn't provide.
    **CTA rotation (Jorge 2026-11-10: "not always comment DEALS").** One CTA per caption, buyers only. Before
    writing, check the Caption column of the last 3 rows in the Content Tracker (and the Carousel Pipeline) and pick

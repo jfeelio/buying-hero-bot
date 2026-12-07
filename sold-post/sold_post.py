@@ -168,7 +168,7 @@ def compose(args, W, H, photo_h):
     y = photo_h + 24
     label = font(34, "ExtraBold")
     if args.arv:
-        d.text((left, y), "ARV", font=label, fill=GRAY)
+        d.text((left, y), "EST. ARV", font=label, fill=GRAY)
         d.text((left, y + 40), money(args.arv), font=font(80), fill=WHITE)
         d.text((col2, y), "SOLD FOR", font=label, fill=GRAY)
         d.text((col2, y + 40), money(args.price), font=font(80), fill=WHITE)
