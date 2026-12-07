@@ -4,7 +4,8 @@ import {BLUE, GREEN, GOLD, PANEL, fadeInOut, useFonts} from './theme';
 
 type Line = {text: string; color?: 'white' | 'blue' | 'green' | 'gold'; size?: number; t?: number};  // t: seconds when this line pops in (default: staggered)
 export type CardProps = {dur: number; y: number; lines: Line[]; panel?: boolean; stagger?: number;
-  anchor?: 'center' | 'top'};  // top: y is the card's top edge and it grows downward (lines never jump up)
+  anchor?: 'center' | 'top';  // top: y is the card's top edge and it grows downward (lines never jump up)
+  x?: number; maxW?: number};  // x: centre px of the card (default: frame centre); maxW: card max width (default 960)
 
 export const cardDefaults: CardProps = {
   dur: 3, y: 330, panel: true, stagger: 0.18,
@@ -21,9 +22,10 @@ export const Card: React.FC<CardProps> = (p) => {
   const box = spring({frame, fps, config: {damping: 14, stiffness: 160}});
   return (
     <AbsoluteFill style={{opacity}}>
-      <div style={{position: 'absolute', left: 0, right: 0, top: p.y, transform: p.anchor === 'top' ? 'none' : 'translateY(-50%)',
+      <div style={{position: 'absolute', left: p.x !== undefined ? p.x - (p.maxW ?? 960) / 2 : 0,
+                   right: p.x !== undefined ? undefined : 0, width: p.x !== undefined ? (p.maxW ?? 960) : undefined, top: p.y, transform: p.anchor === 'top' ? 'none' : 'translateY(-50%)',
                    display: 'flex', justifyContent: 'center'}}>
-        <div style={{padding: p.panel ? '26px 44px' : 0, borderRadius: 30, maxWidth: 960,
+        <div style={{padding: p.panel ? '26px 44px' : 0, borderRadius: 30, maxWidth: p.maxW ?? 960,
                      background: p.panel ? PANEL : 'transparent', border: p.panel ? `5px solid ${BLUE}` : 'none',
                      boxShadow: p.panel ? '0 16px 44px rgba(0,0,0,0.55)' : 'none', textAlign: 'center',
                      transform: `scale(${0.85 + 0.15 * box})`, transformOrigin: p.anchor === 'top' ? 'top center' : 'center'}}>
