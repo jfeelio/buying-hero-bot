@@ -6,6 +6,7 @@ import {Card, cardDefaults} from './Card';
 import {HookTitle, hookDefaults} from './HookTitle';
 import {Timeline, timelineDefaults} from './Timeline';
 import {MathFloat, mathDefaults} from './MathFloat';
+import {MathReveal, mathRevealDefaults} from './MathReveal';
 
 // Every composition is 1080x1920 @30 with a transparent background. render.py renders them as PNG sequences
 // (props passed per reel from edit.json "remotion" entries) and overlays them at their start time.
@@ -25,5 +26,7 @@ export const Root: React.FC = () => (
                  durationInFrames={180} defaultProps={timelineDefaults} calculateMetadata={dur} />
     <Composition id="MathFloat" component={MathFloat as any} width={1080} height={1920} fps={30}
                  durationInFrames={90} defaultProps={mathDefaults} calculateMetadata={dur} />
+    <Composition id="MathReveal" component={MathReveal as any} width={1080} height={1920} fps={30}
+                 durationInFrames={204} defaultProps={mathRevealDefaults} calculateMetadata={dur} />
   </>
 );
