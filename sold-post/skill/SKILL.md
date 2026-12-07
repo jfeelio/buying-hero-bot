@@ -13,9 +13,9 @@ buyers and for his channel; the sign rider, footer and any brand mention in the 
 (`BRAND` constant in sold_post.py). Its logo isn't final yet — when Jorge sends it, save it to
 `D:\Brand\bh_properties_logo.png` and swap it in for the footer wordmark and sign rider text.
 
-Code: `C:\Users\jsive\Dropbox\J Feels\Dev\sold-post\sold_post.py` (uses fonts from
-`..\reel-editor\fonts`). Posts: `D:\Posts\<YYYY-MM-DD>-sold-<price-k>\` (property.png,
-sold_post.png, post.json, caption.txt). Headshot lives once at `D:\Brand\jorge_headshot.png`.
+Code: `C:\Users\jsive\Dropbox\J Feels\Dev\sold-post\` — `disguise.py` (house disguise, step 2) and
+`sold_post.py` (render; fonts from `..\reel-editor\fonts`). Posts: `D:\Posts\<YYYY-MM-DD>-sold-<price-k>\`
+(original.png = Jorge's photo, property.png = disguised, sold_post.png, post.json, caption.txt). Headshot lives once at `D:\Brand\jorge_headshot.png`.
 **Never put property photos or posts in Dev** — Dev is pushed to a public GitHub repo.
 
 ## Audience: BUYERS ONLY (hard rule)
@@ -29,16 +29,33 @@ straight from the homeowner". Frame everything as what the buyer gets.
    for what's missing. Sanity-check the math: ARV - price should equal the spread; if not, ask. **Always ask the city** (e.g. first deal was Hialeah, FL) and pass `--area "Hialeah, FL"`;
    name the city in the caption's price line and add it as a hashtag.
    Copy pasted images from the session `images\` folder; move files Jorge links from Downloads.
-2. **Privacy/accuracy check on the photo:** no visible house number, street sign, plate,
-   people's faces or the seller's belongings that identify them. If the house number shows,
-   tell Jorge (or crop/blur it). Numbers go on the image exactly as he gave them — never round
-   up or "estimate" a spread. Reputation compounds.
+2. **ALWAYS disguise the house (Jorge 2026-12-06: "the house is always disguised").** Every post,
+   no exceptions, no need to ask. Save Jorge's photo as `original.png` in the post folder (never
+   overwrite it), then:
+   `python disguise.py D:/Posts/<folder> [--extra "photo-specific changes"]`
+   It Gemini-edits original.png → property.png: new wall/trim colors; house numbers, mailbox,
+   cars, bins, people and the owner's belongings removed; railings/windows/landscaping/neighbor
+   building/sky changed; same angle and roofline. Use `--extra` to name the distinctive features
+   of THIS house (e.g. "replace the pink wrought-iron porch columns", "change the yellow
+   neighbor building"). Re-runs keep earlier tries as property_vN.png.
+   **Read property.png next to original.png and check:** (a) a neighbor would not recognize it:
+   walls clearly a different color, no digits anywhere (zoom on the area above the door and the
+   mailbox); (b) the condition matches the original, no better and no worse: not renovated
+   or staged (fresh paint, new picket fence) and not made more run-down (mildew, peeling) than
+   the real house. Either one misrepresents the deal. Gemini tends to over-correct, so if the
+   first try looks fresh, say "match the original's condition level exactly" rather than piling
+   on wear words; (c) no AI artifacts (warped windows, melted fence, extra doors). If any check
+   fails, re-run with a stronger `--extra`. If a stray digit survives, patch it with pixels from
+   next to it (PIL crop/paste).
+   Numbers go on the image exactly as he gave them — never round up or "estimate" a spread.
+   Reputation compounds.
 3. **Render:**
    `python sold_post.py D:/Posts/<folder> --price 500000 --arv 720000 --spread 220000 --area "Hialeah, FL"`
    `--headline auto` (default) rotates through the HEADLINES list so consecutive posts never
    repeat; pass a custom line if Jorge gives one. `--sign right` puts the sign on the right and
    the headshot on the left — use it when the yard/lawn is on the right of the photo, and to
-   vary the feed. Photos with a black screenshot frame are auto-trimmed.
+   vary the feed. Photos with a black screenshot frame are auto-trimmed. Always render from the
+   disguised property.png, never from original.png.
 4. **Look at the output** (Read the PNG). Check: sign standing on ground/lawn and not covering
    the front door, headshot not over anything important, all text inside the frame.
 5. **Caption** → `caption.txt` + paste in chat: line 1 = the headline as a hook, then
