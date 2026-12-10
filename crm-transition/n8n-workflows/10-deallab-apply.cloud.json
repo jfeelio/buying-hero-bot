@@ -1,0 +1,205 @@
+{
+ "name": "Deal Lab: apply page -> GHL",
+ "nodes": [
+  {
+   "id": "hook",
+   "name": "Apply Webhook",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "deallab-apply-0001",
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "deallab-apply",
+    "responseMode": "onReceived",
+    "options": {
+     "allowedOrigins": "https://apply.deallabacademy.com,https://deallabacademy.com,https://jfeelio.github.io"
+    }
+   }
+  },
+  {
+   "id": "map",
+   "name": "Validate + Map",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    0
+   ],
+   "parameters": {
+    "jsCode": "\nconst b = $json.body || {};\nconst s = v => (v ?? '').toString().trim().slice(0, 300);\nif (s(b.company)) return [];                       // honeypot\nconst email = s(b.email).toLowerCase(), phoneDigits = s(b.phone).replace(/\\D/g, '');\nif (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) || phoneDigits.length < 10) return [];\nconst phone = phoneDigits.length === 10 ? '+1' + phoneDigits : '+' + phoneDigits;\nconst label = {stage:{'not-started':\"Haven't started\",'0-deals':'Started, no deals','1-2-month':'1-2 deals/mo','3-plus':'3+ deals/mo'},\n  hours:{'under-5':'Under 5 hrs/wk','5-10':'5-10 hrs/wk','10-20':'10-20 hrs/wk','full-time':'Full-time'},\n  budget:{'under-1k':'Under $1K/mo','1k-3k':'$1K-3K/mo','3k-10k':'$3K-10K/mo','10k-plus':'$10K+/mo'},\n  ready:{'yes':'Ready to invest in 30 days','more-info':'Needs more info','no':'Just looking'}};\nconst qualified = b.budget !== 'under-1k' && b.ready !== 'no' && b.hours !== 'under-5';\nconst ad = s(b.utm_content).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);\nconst tags = ['dl-apply', qualified ? 'dl-qualified' : 'dl-nurture', 'deal-lab'];\nif (qualified) tags.push('dl-hot');                 // fires the existing \"hot lead -> text Jorge\" workflow\nif (ad) tags.push('dl-ad-' + ad);\nif (b.smsConsent === true) tags.push('dl-sms-consent');\nconst lines = ['Deal Lab application (' + (qualified ? 'QUALIFIED -> booking link' : 'NURTURE -> free analyzer') + ')',\n  'Stage: ' + (label.stage[b.stage] || s(b.stage)), 'Time: ' + (label.hours[b.hours] || s(b.hours)),\n  'Marketing budget: ' + (label.budget[b.budget] || s(b.budget)), 'Coaching: ' + (label.ready[b.ready] || s(b.ready)),\n  'Bottleneck: ' + (s(b.bottleneck) || '-'), 'Instagram: ' + (s(b.instagram) || '-'),\n  'SMS consent: ' + (b.smsConsent === true ? 'yes' : 'no'),\n  'Source: ' + [s(b.utm_source), s(b.utm_medium), s(b.utm_campaign), s(b.utm_content)].filter(Boolean).join(' / '),\n  'fbclid: ' + (s(b.fbclid) ? 'yes' : 'no'), 'Page: ' + s(b.page)];\nreturn [{json:{firstName:s(b.firstName).slice(0,60), lastName:s(b.lastName).slice(0,60), email, phone, tags, note: lines.join('\\n'), qualified}}];\n"
+   }
+  },
+  {
+   "id": "Upsert Contact",
+   "name": "Upsert Contact",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    440,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "https://services.leadconnectorhq.com/contacts/upsert",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({locationId:\"ib5jEnyqqq06FIEqlVGs\", firstName:$json.firstName, lastName:$json.lastName, email:$json.email, phone:$json.phone, source:\"Deal Lab apply page\"}) }}",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "id": "Add Tags",
+   "name": "Add Tags",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    660,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "=https://services.leadconnectorhq.com/contacts/{{ $json.contact.id }}/tags",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({tags: $(\"Validate + Map\").item.json.tags}) }}",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "id": "Add Note",
+   "name": "Add Note",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    880,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "=https://services.leadconnectorhq.com/contacts/{{ $(\"Upsert Contact\").item.json.contact.id }}/notes",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({body: $(\"Validate + Map\").item.json.note}) }}",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Apply Webhook": {
+   "main": [
+    [
+     {
+      "node": "Validate + Map",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Validate + Map": {
+   "main": [
+    [
+     {
+      "node": "Upsert Contact",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Upsert Contact": {
+   "main": [
+    [
+     {
+      "node": "Add Tags",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Add Tags": {
+   "main": [
+    [
+     {
+      "node": "Add Note",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ },
+ "active": false,
+ "id": "deallabapply01"
+}
