@@ -1,0 +1,379 @@
+{
+ "id": "deallabnobook1",
+ "name": "Deal Lab: follow up applicants who didn't book",
+ "active": false,
+ "nodes": [
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "minutes",
+       "minutesInterval": 30
+      }
+     ]
+    }
+   },
+   "name": "Every 30 min",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://services.leadconnectorhq.com/contacts/search",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "options": {},
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({locationId: \"ib5jEnyqqq06FIEqlVGs\", pageLimit: 100, filters: [{field: \"tags\", operator: \"contains\", value: \"dl-qualified\"}]}) }}"
+   },
+   "name": "Find Qualified",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    220,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "\n// Qualified applicants, 2h-7d since apply, no follow-up yet, send only 8am-8pm ET\nconst now = Date.now(), H = 3600e3;\nconst etHour = Number(new Date().toLocaleString('en-US', {timeZone: 'America/New_York', hour: 'numeric', hour12: false}));\nif (etHour < 8 || etHour >= 20) return [];\nconst out = [];\nfor (const c of ($json.contacts || [])) {\n  const tags = (c.tags || []).map(t => t.toLowerCase());\n  if (!tags.includes('dl-qualified') || tags.includes('dl-nobook-1') || tags.includes('dl-booked')) continue;\n  if (!c.email) continue;\n  const t = Date.parse(c.dateUpdated || c.dateAdded);\n  if (!(now - t >= 2 * H && now - t <= 7 * 24 * H)) continue;\n  out.push({json: {id: c.id, firstName: (c.firstName || '').trim(), lastName: (c.lastName || '').trim(), email: c.email, phone: c.phone || ''}});\n}\nreturn out;\n"
+   },
+   "name": "Pick Applicants",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    440,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "GET",
+    "url": "=https://services.leadconnectorhq.com/contacts/{{ $json.id }}/appointments",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "name": "Get Appointments",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    660,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "\n// No live appointment -> build the follow-up email; has one -> mark booked\nconst c = $('Pick Applicants').item.json;\nconst ev = ($json.events || []).filter(e => !/cancel|invalid|noshow/i.test(e.appointmentStatus || e.status || ''));\nif (ev.length) return [{json: {...c, booked: true}}];\nconst q = new URLSearchParams({first_name: c.firstName, last_name: c.lastName, email: c.email, phone: c.phone}).toString();\nconst link = 'https://api.leadconnectorhq.com/widget/booking/S4vCq372ESCSJOf4014a?' + q;\nconst P = '<p style=\"font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111\">';\nconst hi = c.firstName ? `Hey ${c.firstName},` : 'Hey,';\nconst html = [hi,\n  \"You applied for a call about Deal Lab but didn't grab a time yet. Your application looks like a fit, so the spot is yours if you want it.\",\n  `<a href=\"${link}\" style=\"font-weight:bold;color:#006AFD\">Pick a time here</a> (30 minutes, Monday to Friday).`,\n  \"If something's holding you back, just reply and tell me what it is. I read these myself.\",\n  'Jorge<br>Deal Lab'].map(x => P + x + '</p>').join('');\nreturn [{json: {...c, booked: false, subject: (c.firstName ? c.firstName + ', ' : '') + 'your Deal Lab call is still open', html}}];\n"
+   },
+   "name": "Booked?",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    880,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "typeValidation": "loose"
+     },
+     "combinator": "and",
+     "conditions": [
+      {
+       "leftValue": "={{ $json.booked }}",
+       "rightValue": true,
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ]
+    },
+    "options": {}
+   },
+   "name": "If Booked",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1100,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=https://services.leadconnectorhq.com/contacts/{{ $json.id }}/tags",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "options": {},
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({tags: [\"dl-booked\"]}) }}"
+   },
+   "name": "Tag Booked",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1320,
+    -120
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://services.leadconnectorhq.com/conversations/messages",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-04-15"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "options": {},
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({type: \"Email\", contactId: $json.id, subject: $json.subject, html: $json.html}) }}"
+   },
+   "name": "Send Follow-up Email",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1320,
+    120
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=https://services.leadconnectorhq.com/contacts/{{ $(\"Booked?\").item.json.id }}/tags",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "options": {},
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({tags: [\"dl-nobook-1\"]}) }}"
+   },
+   "name": "Tag Followed Up",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1540,
+    120
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Every 30 min": {
+   "main": [
+    [
+     {
+      "node": "Find Qualified",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find Qualified": {
+   "main": [
+    [
+     {
+      "node": "Pick Applicants",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Pick Applicants": {
+   "main": [
+    [
+     {
+      "node": "Get Appointments",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Get Appointments": {
+   "main": [
+    [
+     {
+      "node": "Booked?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Booked?": {
+   "main": [
+    [
+     {
+      "node": "If Booked",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "If Booked": {
+   "main": [
+    [
+     {
+      "node": "Tag Booked",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Send Follow-up Email",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Send Follow-up Email": {
+   "main": [
+    [
+     {
+      "node": "Tag Followed Up",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "timezone": "America/New_York"
+ },
+ "pinData": {}
+}
