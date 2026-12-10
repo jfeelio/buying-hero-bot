@@ -1,7 +1,7 @@
 {
  "id": "deallabnobook1",
- "name": "Deal Lab: follow up applicants who didn't book",
- "active": false,
+ "name": "Deal Lab: bookings -> pipeline + follow up non-bookers",
+ "active": true,
  "nodes": [
   {
    "parameters": {
@@ -9,12 +9,12 @@
      "interval": [
       {
        "field": "minutes",
-       "minutesInterval": 30
+       "minutesInterval": 10
       }
      ]
     }
    },
-   "name": "Every 30 min",
+   "name": "Every 10 min",
    "type": "n8n-nodes-base.scheduleTrigger",
    "typeVersion": 1.2,
    "position": [
@@ -66,7 +66,7 @@
   },
   {
    "parameters": {
-    "jsCode": "\n// Qualified applicants, 2h-7d since apply, no follow-up yet, send only 8am-8pm ET\nconst now = Date.now(), H = 3600e3;\nconst etHour = Number(new Date().toLocaleString('en-US', {timeZone: 'America/New_York', hour: 'numeric', hour12: false}));\nif (etHour < 8 || etHour >= 20) return [];\nconst out = [];\nfor (const c of ($json.contacts || [])) {\n  const tags = (c.tags || []).map(t => t.toLowerCase());\n  if (!tags.includes('dl-qualified') || tags.includes('dl-nobook-1') || tags.includes('dl-booked')) continue;\n  if (!c.email) continue;\n  const t = Date.parse(c.dateUpdated || c.dateAdded);\n  if (!(now - t >= 2 * H && now - t <= 7 * 24 * H)) continue;\n  out.push({json: {id: c.id, firstName: (c.firstName || '').trim(), lastName: (c.lastName || '').trim(), email: c.email, phone: c.phone || ''}});\n}\nreturn out;\n"
+    "jsCode": "\n// Qualified applicants from the last 7 days that we haven't seen book yet\nconst now = Date.now(), H = 3600e3, out = [];\nfor (const c of ($json.contacts || [])) {\n  const tags = (c.tags || []).map(t => t.toLowerCase());\n  if (!tags.includes('dl-qualified') || tags.includes('dl-booked')) continue;\n  const ageH = (now - Date.parse(c.dateUpdated || c.dateAdded)) / H;\n  if (ageH > 7 * 24) continue;\n  out.push({json: {id: c.id, firstName: (c.firstName || '').trim(), lastName: (c.lastName || '').trim(), email: c.email || '', phone: c.phone || '', ageH, followedUp: tags.includes('dl-nobook-1')}});\n}\nreturn out;\n"
    },
    "name": "Pick Applicants",
    "type": "n8n-nodes-base.code",
@@ -118,7 +118,7 @@
   {
    "parameters": {
     "mode": "runOnceForEachItem",
-    "jsCode": "\n// No live appointment -> build the follow-up email; has one -> mark booked\nconst c = $('Pick Applicants').item.json;\nconst ev = ($json.events || []).filter(e => !/cancel|invalid|noshow/i.test(e.appointmentStatus || e.status || ''));\nif (ev.length) return [{json: {...c, booked: true}}];\nconst q = new URLSearchParams({first_name: c.firstName, last_name: c.lastName, email: c.email, phone: c.phone}).toString();\nconst link = 'https://api.leadconnectorhq.com/widget/booking/S4vCq372ESCSJOf4014a?' + q;\nconst P = '<p style=\"font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111\">';\nconst hi = c.firstName ? `Hey ${c.firstName},` : 'Hey,';\nconst html = [hi,\n  \"You applied for a call about Deal Lab but didn't grab a time yet. Your application looks like a fit, so the spot is yours if you want it.\",\n  `<a href=\"${link}\" style=\"font-weight:bold;color:#006AFD\">Pick a time here</a> (30 minutes, Monday to Friday).`,\n  \"If something's holding you back, just reply and tell me what it is. I read these myself.\",\n  'Jorge<br>Deal Lab'].map(x => P + x + '</p>').join('');\nreturn [{json: {...c, booked: false, subject: (c.firstName ? c.firstName + ', ' : '') + 'your Deal Lab call is still open', html}}];\n"
+    "jsCode": "\n// Booked -> move to Call booked. Not booked, 2h+ since applying, 8am-8pm ET, not emailed yet -> follow-up email. Else nothing.\nconst c = $('Pick Applicants').item.json;\nconst ev = ($json.events || []).filter(e => e.calendarId === 'S4vCq372ESCSJOf4014a' && !/cancel|invalid/i.test(e.appointmentStatus || e.status || ''));\nif (ev.length) return {json: {...c, action: 'book'}};\nconst etHour = Number(new Date().toLocaleString('en-US', {timeZone: 'America/New_York', hour: 'numeric', hour12: false}));\nif (c.followedUp || c.ageH < 2 || !c.email || etHour < 8 || etHour >= 20) return {json: {...c, action: 'none'}};\nconst q = new URLSearchParams({first_name: c.firstName, last_name: c.lastName, email: c.email, phone: c.phone}).toString();\nconst link = 'https://api.leadconnectorhq.com/widget/booking/S4vCq372ESCSJOf4014a?' + q;\nconst P = '<p style=\"font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111\">';\nconst html = [c.firstName ? `Hey ${c.firstName},` : 'Hey,',\n  \"You applied for a call about Deal Lab but didn't grab a time yet. Your application looks like a fit, so the spot is yours if you want it.\",\n  `<a href=\"${link}\" style=\"font-weight:bold;color:#006AFD\">Pick a time here</a> (30 minutes, Monday to Friday).`,\n  \"If something's holding you back, just reply and tell me what it is. I read these myself.\",\n  'Jorge<br>Deal Lab'].map(x => P + x + '</p>').join('');\nreturn {json: {...c, action: 'email', subject: (c.firstName ? c.firstName + ', ' : '') + 'your Deal Lab call is still open', html}};\n"
    },
    "name": "Booked?",
    "type": "n8n-nodes-base.code",
@@ -138,7 +138,7 @@
      "combinator": "and",
      "conditions": [
       {
-       "leftValue": "={{ $json.booked }}",
+       "leftValue": "={{ $json.action === 'book' }}",
        "rightValue": true,
        "operator": {
         "type": "boolean",
@@ -161,7 +161,49 @@
   {
    "parameters": {
     "method": "POST",
-    "url": "=https://services.leadconnectorhq.com/contacts/{{ $json.id }}/tags",
+    "url": "https://services.leadconnectorhq.com/opportunities/upsert",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "options": {},
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({locationId:\"ib5jEnyqqq06FIEqlVGs\", pipelineId:\"iTEHhhWTE81puZ2d1dyb\", pipelineStageId:\"dba79ec5-4d96-445f-9c29-df917b80bfdc\", contactId:$json.id, status:\"open\", name:(($json.firstName + \" \" + $json.lastName).trim() || $json.email) + \" - Deal Lab\"}) }}"
+   },
+   "name": "Move to Call booked",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1320,
+    -120
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=https://services.leadconnectorhq.com/contacts/{{ $(\"Booked?\").item.json.id }}/tags",
     "authentication": "genericCredentialType",
     "genericAuthType": "httpHeaderAuth",
     "sendHeaders": true,
@@ -190,7 +232,7 @@
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
    "position": [
-    1320,
+    1540,
     -120
    ],
    "credentials": {
@@ -232,7 +274,7 @@
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
    "position": [
-    1320,
+    1540,
     120
    ],
    "credentials": {
@@ -274,7 +316,7 @@
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
    "position": [
-    1540,
+    1760,
     120
    ],
    "credentials": {
@@ -283,10 +325,40 @@
      "name": "Header Auth account"
     }
    }
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "typeValidation": "loose"
+     },
+     "combinator": "and",
+     "conditions": [
+      {
+       "leftValue": "={{ $json.action === 'email' }}",
+       "rightValue": true,
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ]
+    },
+    "options": {}
+   },
+   "name": "If Email",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1320,
+    120
+   ]
   }
  ],
  "connections": {
-  "Every 30 min": {
+  "Every 10 min": {
    "main": [
     [
      {
@@ -345,14 +417,25 @@
    "main": [
     [
      {
-      "node": "Tag Booked",
+      "node": "Move to Call booked",
       "type": "main",
       "index": 0
      }
     ],
     [
      {
-      "node": "Send Follow-up Email",
+      "node": "If Email",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Move to Call booked": {
+   "main": [
+    [
+     {
+      "node": "Tag Booked",
       "type": "main",
       "index": 0
      }
@@ -368,6 +451,18 @@
       "index": 0
      }
     ]
+   ]
+  },
+  "If Email": {
+   "main": [
+    [
+     {
+      "node": "Send Follow-up Email",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    []
    ]
   }
  },

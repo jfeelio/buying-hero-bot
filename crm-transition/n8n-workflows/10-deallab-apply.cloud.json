@@ -149,6 +149,78 @@
      "name": "Header Auth account"
     }
    }
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "typeValidation": "loose"
+     },
+     "combinator": "and",
+     "conditions": [
+      {
+       "leftValue": "={{ $(\"Validate + Map\").item.json.qualified }}",
+       "rightValue": true,
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ]
+    },
+    "options": {}
+   },
+   "name": "If Qualified",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1100,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://services.leadconnectorhq.com/opportunities/upsert",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "options": {},
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({locationId:\"ib5jEnyqqq06FIEqlVGs\", pipelineId:\"iTEHhhWTE81puZ2d1dyb\", pipelineStageId:\"127e689e-7660-4ffc-b7de-86b113e0c592\", contactId:$(\"Upsert Contact\").item.json.contact.id, status:\"open\", name:(($(\"Validate + Map\").item.json.firstName + \" \" + $(\"Validate + Map\").item.json.lastName).trim() || $(\"Validate + Map\").item.json.email) + \" - Deal Lab\"}) }}"
+   },
+   "name": "Create Opportunity",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1320,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
   }
  ],
  "connections": {
@@ -194,6 +266,29 @@
       "index": 0
      }
     ]
+   ]
+  },
+  "Add Note": {
+   "main": [
+    [
+     {
+      "node": "If Qualified",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "If Qualified": {
+   "main": [
+    [
+     {
+      "node": "Create Opportunity",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    []
    ]
   }
  },
