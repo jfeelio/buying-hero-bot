@@ -21,6 +21,10 @@ edit.json "premium" block (word indices from `reel.py words`):
            above it); "y"?: px sets the block top (e.g. 1150 = across the chest).
            x_at draws a red X (also behind him). Keep heroes white — blue vanishes on sky/water.
   caption_only: [[a, b], ...]  show captions only in these windows (a quiet reel: 1-2 caption moments)
+  caption_subtle: {"size": 64, "wrap"?: 760}  with caption_only: captions OUTSIDE the windows still show, small plain white
+  caption_mute: [[a, b], ...]  no captions in these spans
+  title:   {"text", "y"?: 262, "size"?: 40, "hide"?: [[a, b]]}  small standing pill title up top; auto-hides
+           while any hero is up (they share the space above his head)
   caption_y: px  caption top (default 1300); set it ~60px below his beard
   grade:   "light" (default) | "none"
   composites: [{"start", "end", "file": "screenshots/slide.png", "scale"?: 0.56, "x"?: 540}]
@@ -242,10 +246,14 @@ def plan(reel):
 
     beats = sorted([h["start"] for h in heroes] + [L["start"] for L in lists])
     out = []
+    only = p.get("caption_only")
+    subtle = p.get("caption_subtle")   # {"size": 64}: chunks outside caption_only render small, plain white
     for n, ch in enumerate(chunks):
         items = []
+        quiet = bool(subtle) and only is not None and not any(a0 - 0.05 <= ch[0]["s"] < b0 for a0, b0 in only)
         for t in ch:
             fname, size, col, up = STY[style.get(t["i"], "base")]
+            if quiet: fname, size, col, up = "bold", subtle.get("size", 64), WHITE, False
             txt = t["w"].strip()
             im, base, pad = text_img(txt.upper() if up else txt, font(fname, size), col)
             items.append(dict(im=im, base=base, pad=pad, t=t["s"]))
@@ -257,7 +265,7 @@ def plan(reel):
         lines, row, cw = [], [], 0
         for it in items:
             w = it["im"].width - 2 * it["pad"]
-            if row and cw + w > 960: lines.append(row); row, cw = [], 0
+            if row and cw + w > (subtle.get("wrap", 760) if quiet else 960): lines.append(row); row, cw = [], 0
             row.append(it); cw += w + 22
         lines.append(row)
         y = p.get("caption_y", CAP_Y)
@@ -268,12 +276,11 @@ def plan(reel):
                 it["x"] = x - it["pad"]; it["y"] = y + asc - it["base"] + it["pad"]
                 x += it["im"].width - 2 * it["pad"] + 22
             y += max(it["im"].height - 2 * it["pad"] for it in ln) + 6
-        out.append(dict(start=start, end=end, items=items, words=[t["w"].strip() for t in ch]))
+        out.append(dict(start=start, end=end, items=items, words=[t["w"].strip() for t in ch], quiet=quiet))
 
     # "caption_only": [[a, b], ...] keeps captions ONLY in these windows (Jorge 12-10: "captions but only
     # once or twice and tastefully"), so a story reel can breathe on his face
-    only = p.get("caption_only")
-    if only is not None:
+    if only is not None and not subtle:
         out = [o for o in out if any(a0 - 0.05 <= o["start"] < b0 for a0, b0 in only)]
     full = [(o["start"], o["end"]) for o in edit.get("overlays", []) if o.get("mode", "full") == "full"]
     comps = []
@@ -283,8 +290,24 @@ def plan(reel):
     comps.sort(key=lambda c: c["start"])
     tiles = p.get("tiles", [])
     mute = [(c["start"], c["end"]) for c in comps] + [(T["start"], T["end"]) for T in tiles]
-    mute += [(h["start"], h["end"]) for h in heroes if h["front"]]   # front heroes replace the captions
-    return dict(chunks=out, heroes=heroes, lists=lists, full=full, comps=comps, tiles=tiles, mute=mute,
+    # front heroes across the chest replace the captions; ones up top (y < 700) leave them alone
+    mute += [(h["start"], h["end"]) for h in heroes if h["front"] and (h["top"] is None or h["top"] >= 700)]
+    mute += [tuple(w) for w in p.get("caption_mute", [])]   # e.g. while a hero carries the spoken line
+    # standing title (Jorge 12-10: "a standing title up top so people stay focused... small and subtle")
+    title = None
+    if p.get("title"):
+        T = p["title"]
+        tf = font("bold", T.get("size", 40))
+        x0, y0_, x1, y1_ = tf.getbbox(T["text"], anchor="ls")
+        tw, th = x1 - x0, y1_ - y0_
+        pw, ph = tw + 64, th + 34
+        im = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
+        dr = ImageDraw.Draw(im)
+        dr.rounded_rectangle((0, 0, pw - 1, ph - 1), ph // 2, fill=(0, 0, 0, T.get("bg", 120)))
+        dr.text((32 - x0, 17 - y0_), T["text"], font=tf, fill=WHITE + (235,), anchor="ls")
+        title = dict(im=im, y=T.get("y", 262), start=T.get("start", 0.3),
+                     hide=[tuple(w) for w in T.get("hide", [])] + [(h["start"] - 0.1, h["end"] + 0.1) for h in heroes])
+    return dict(chunks=out, heroes=heroes, lists=lists, full=full, comps=comps, tiles=tiles, mute=mute, title=title,
                 grade=GRADES[p.get("grade", "light")])
 
 # ------------------------------------------------------------------ composites + tiles
@@ -387,6 +410,14 @@ def draw_hero(behind, h, t, m):
             if q > 0: d.line([a, (a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q)], fill=RED + (int(255 * fade),), width=22)
         seg((x0, y0), (x1, y1), min(p * 2, 1)); seg((x1, y0), (x0, y1), max(p * 2 - 1, 0))
 
+def draw_title(front, T, t):
+    if T is None or t < T["start"]: return
+    a = min((t - T["start"]) / 0.4, 1)
+    for h0, h1 in T["hide"]:   # fade out/in around anything that owns the top of the frame
+        if h0 - 0.2 < t < h1 + 0.2:
+            a = min(a, max(0.0, (h0 - t) / 0.2, (t - h1) / 0.2))
+    if a > 0: paste(front, T["im"], (W - T["im"].width) / 2, T["y"] - T["im"].height / 2, a)
+
 def draw_chunk(front, c, t):
     if not (c["start"] - 0.01 <= t < c["end"]): return
     fade = 1 - (t - (c["end"] - 0.1)) / 0.1 if t > c["end"] - 0.1 else 1
@@ -488,6 +519,7 @@ def render(reel, clean, out):
         if comp is None:
             for h in pl["heroes"]:
                 if h["front"]: draw_hero(front, h, t, m)
+        if comp is None: draw_title(front, pl["title"], t)
         for T in pl["tiles"]: draw_tiles(front, T, t)
         for c in ([] if muted else pl["chunks"]): draw_chunk(front, c, t)
         for L in pl["lists"]: draw_list(front, L, t)
