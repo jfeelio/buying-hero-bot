@@ -13,13 +13,15 @@ edit.json "premium" block (word indices from `reel.py words`):
   big:     [i, ...]   oversized serif word (shown alone, e.g. "meditation.")
   breaks:  [i, ...]   force a new caption chunk to start at word i
   lists:   [{"words": [i, ...]}]    each word whips in big, one at a time, alternating Anton / serif
-  heroes:  [{"lines": [{"text": "HOARDER", "word": 21}, ...], "x_at"?: 6.85, "glitch"?: true,
+  heroes:  [{"lines": [{"text": "HOARDER", "word": 21, "size"?: px}, ...], "x_at"?: 6.85, "glitch"?: true,
              "end"?: secs, "color"?: "white"|"blue" per line}]
            big Anton words BEHIND the speaker; stacked lines; each line enters at its word.
            Stays up >= HOLD s after the last line (Jorge 11/17: "doesn't stay long enough").
            "front"?: true draws it IN FRONT of him (use when his head is too high for the stack to fit
            above it); "y"?: px sets the block top (e.g. 1150 = across the chest).
            x_at draws a red X (also behind him). Keep heroes white — blue vanishes on sky/water.
+  caption_only: [[a, b], ...]  show captions only in these windows (a quiet reel: 1-2 caption moments)
+  caption_y: px  caption top (default 1300); set it ~60px below his beard
   grade:   "light" (default) | "none"
   composites: [{"start", "end", "file": "screenshots/slide.png", "scale"?: 0.56, "x"?: 540}]
            "cut_in"/"cut_out": true = hard cut on that edge (use when the edge sits on HIS jump cut, else the
@@ -190,7 +192,7 @@ def plan(reel):
         for ln in h["lines"]:
             col = BLUE if ln.get("color") == "blue" else WHITE
             n = len(h["lines"])
-            size = min(fit_size(ln["text"], "anton", 1000 if n == 1 or len(ln["text"]) > 5 else 760), 420)
+            size = ln.get("size") or min(fit_size(ln["text"], "anton", 1000 if n == 1 or len(ln["text"]) > 5 else 760), 420)
             im, _, _ = text_img(ln["text"], font("anton", size), col, shadow=110, blur=22, sy=10)
             lines.append(dict(im=im, start=ts(ln["word"]), word=ln["word"]))
         heroes.append(dict(imgs=lines, start=lines[0]["start"], end=h.get("end", te(lines[-1]["word"]) + 0.15),
@@ -258,7 +260,7 @@ def plan(reel):
             if row and cw + w > 960: lines.append(row); row, cw = [], 0
             row.append(it); cw += w + 22
         lines.append(row)
-        y = CAP_Y
+        y = p.get("caption_y", CAP_Y)
         for ln in lines:
             tot = sum(it["im"].width - 2 * it["pad"] for it in ln) + 22 * (len(ln) - 1)
             x, asc = (W - tot) / 2, max(it["base"] - it["pad"] for it in ln)
@@ -268,6 +270,11 @@ def plan(reel):
             y += max(it["im"].height - 2 * it["pad"] for it in ln) + 6
         out.append(dict(start=start, end=end, items=items, words=[t["w"].strip() for t in ch]))
 
+    # "caption_only": [[a, b], ...] keeps captions ONLY in these windows (Jorge 12-10: "captions but only
+    # once or twice and tastefully"), so a story reel can breathe on his face
+    only = p.get("caption_only")
+    if only is not None:
+        out = [o for o in out if any(a0 - 0.05 <= o["start"] < b0 for a0, b0 in only)]
     full = [(o["start"], o["end"]) for o in edit.get("overlays", []) if o.get("mode", "full") == "full"]
     comps = []
     for c in p.get("composites", []):
