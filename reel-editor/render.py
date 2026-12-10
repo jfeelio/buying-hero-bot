@@ -5,7 +5,7 @@
 Reads <reel>/raw.mov, edit.json, captions.ass -> writes <reel>/output/<name>.mp4
 
 edit.json keys used here:
-  overlays: [{"start", "end", "file", "mode": "full"|"card", "from"?, "crop"?: [x,y,w,h], "y"?, "max_h"?}]
+  overlays: [{"start", "end", "file", "mode": "full"|"card"|"png", "from"?, "crop"?: [x,y,w,h], "y"?, "max_h"?}]
       full -> covers the frame (scale-to-fill), stills get a slow push-in; 0.25s crossfade
               in/out by default ("transition": "cut" for a hard cut)
       card -> screenshot cropped, rounded, blue border + shadow, slides up into the upper frame
@@ -368,9 +368,12 @@ def build(reel, name, premium=False):
         st, en = o["start"], o["end"]
         dur = en - st
         tag = f"o{n}"
-        if o.get("mode", "full") in ("card", "sticker", "title"):
+        if o.get("mode", "full") in ("card", "sticker", "title", "png"):
             card = os.path.join(work, f"card_{n}.png")
-            if o["mode"] == "title":
+            if o["mode"] == "png":           # pre-made transparent PNG placed as-is (e.g. an ad disclaimer)
+                Image.open(src).convert("RGBA").save(card)
+                cw, ch = Image.open(card).size
+            elif o["mode"] == "title":
                 cw, ch = make_title(o["lines"], card)
             elif o["mode"] == "sticker":
                 cw, ch = make_sticker(src, o.get("label", ""), o.get("sub"), card,
