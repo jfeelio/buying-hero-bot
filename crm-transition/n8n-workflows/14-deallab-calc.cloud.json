@@ -35,7 +35,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "\nconst b = $json.body || {};\nconst s = v => (v ?? '').toString().trim().slice(0, 200);\nif (s(b.company)) return [];                       // honeypot\nconst email = s(b.email).toLowerCase(), digits = s(b.phone).replace(/\\D/g, '');\nif (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) return [];\nconst phone = digits.length === 10 ? '+1' + digits : (digits.length > 10 ? '+' + digits : '');\nconst num = v => { const x = Number(v); return Number.isFinite(x) ? Math.round(x) : 0; };\nconst $f = v => '$' + num(v).toLocaleString('en-US');\nconst d = b.deal || {};\nconst tags = ['dl-calculator', 'deal-lab'];\nif (b.smsConsent === true && phone) tags.push('dl-sms-consent');\nconst src = s(b.utm_source).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);\nif (src) tags.push('dl-calc-src-' + src);\nconst note = ['Deal Lab MAO calculator unlock',\n  'Deal: ARV ' + $f(d.arv) + ' | repairs ' + $f(d.repairs) + ' | ' + num(d.pct) + '% rule | fee ' + $f(d.fee),\n  'MAO ' + $f(d.mao) + ' | opening offer ' + $f(d.anchor) + (d.asking ? ' | seller asking ' + $f(d.asking) : ''),\n  'Interested in Founders Group: ' + (b.founders === true ? 'YES' : 'not asked/no'),\n  'Source: ' + (s(b.utm_source) || 'direct') + (s(b.utm_campaign) ? ' / ' + s(b.utm_campaign) : '') + ' | page ' + s(b.page)].join('\\n');\nconst parts = s(b.firstName).split(/\\s+/);\nreturn [{ json: { firstName: parts[0] || '', lastName: parts.slice(1).join(' '), email, phone, tags, note } }];\n"
+        "jsCode": "\nconst b = $json.body || {};\nconst s = v => (v ?? '').toString().trim().slice(0, 200);\nif (s(b.company)) return [];                       // honeypot\nconst email = s(b.email).toLowerCase(), digits = s(b.phone).replace(/\\D/g, '');\nif (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) return [];\nconst phone = digits.length === 10 ? '+1' + digits : (digits.length > 10 ? '+' + digits : '');\nconst num = v => { const x = Number(v); return Number.isFinite(x) ? Math.round(x) : 0; };\nconst $f = v => '$' + num(v).toLocaleString('en-US');\nconst d = b.deal || {};\nconst parts = s(b.firstName).split(/\\s+/);\nconst tags = ['dl-calculator', 'deal-lab'];\nif (b.smsConsent === true && phone) tags.push('dl-sms-consent');\nconst src = s(b.utm_source).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);\nif (src) tags.push('dl-calc-src-' + src);\nconst note = ['Deal Lab MAO calculator unlock',\n  'Deal: ARV ' + $f(d.arv) + ' | repairs ' + $f(d.repairs) + ' | ' + num(d.pct) + '% rule | fee ' + $f(d.fee),\n  'MAO ' + $f(d.mao) + ' | opening offer ' + $f(d.anchor) + (d.asking ? ' | seller asking ' + $f(d.asking) : ''),\n  'Interested in Founders Group: ' + (b.founders === true ? 'YES' : 'not asked/no'),\n  'Source: ' + (s(b.utm_source) || 'direct') + (s(b.utm_campaign) ? ' / ' + s(b.utm_campaign) : '') + ' | page ' + s(b.page)].join('\\n');\n\n// --- breakdown + Founders invite email (sent right after unlock) ---\nconst fk = (x, k) => Math.floor(x / k) * k;\nconst arv = num(d.arv), rep = num(d.repairs), fee = num(d.fee), p = (num(d.pct) || 78) / 100;\nconst buyerMax = arv * p - rep, mao = buyerMax - fee, anchor = fk(arv * (p - .08) - rep - fee, 1000), gap = mao - anchor;\nconst walk = fk(buyerMax - Math.min(12000, fee), 500);\nconst first = parts[0] || '';\nconst apply = 'https://apply.deallabacademy.com/?utm_source=calculator&utm_medium=email&utm_campaign=founders#apply';\nconst F = 'font-family:Arial,Helvetica,sans-serif;';\nconst P = t => `<p style=\"${F}font-size:15px;line-height:1.55;color:#0B1626;margin:0 0 14px\">${t}</p>`;\nconst row = (l, v, strong) => `<tr><td style=\"${F}font-size:14px;color:#4A5872;padding:8px 0;border-top:1px solid #DCE3EE\">${l}</td><td style=\"${F}font-size:15px;font-weight:bold;color:${strong ? '#006AFD' : '#001A3B'};padding:8px 0;border-top:1px solid #DCE3EE;text-align:right\">${$f(v)}</td></tr>`;\nlet html = P(first ? `Hey ${first},` : 'Hey,');\nif (arv > 0 && mao > 0) {\n  html += P(`Here's the deal you ran on the Deal Lab calculator: ${$f(arv)} ARV, ${$f(rep)} in repairs, ${$f(fee)} fee.`);\n  html += `<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;max-width:420px;margin:0 0 18px;border-collapse:collapse\">`\n    + row('Opening offer', anchor) + row('First move', fk(anchor + gap * .5, 500)) + row('Second move', fk(anchor + gap * .8, 500))\n    + row('Your MAO', fk(mao, 500), true) + row('Walk-away line', walk) + `</table>`;\n  html += P('Open at the first number, say it once, and stop talking. Every time you move up, get something back: a faster close, as-is, the decision maker on the phone. Never split the difference.');\n} else {\n  html += P(`Thanks for trying the Deal Lab calculator. The numbers you ran didn't leave room for a deal, which is useful to know too: that's a property to follow up on later, not one to chase.`);\n}\nif (b.founders === true) {\n  html += P('<b>One more thing.</b> This formula is one small piece of what we run at Buying Hero. In February 2027 I\\'m opening a small Founders Group: every number, script and system behind our first 7-figure year*, plus live access to me while you build yours.');\n  html += P(`Seats are limited, so I'm doing a short call with each person first. <a href=\"${apply}\" style=\"color:#006AFD;font-weight:bold\">Grab a 30-minute call with me here</a>. No pressure, just a conversation about where you are and whether it's a fit.`);\n  html += P('If you have a question about your deal, just reply. I read these myself.');\n} else {\n  html += P('Questions on your deal? Just reply. I read these myself.');\n}\nhtml += P('Jorge<br>Deal Lab');\nif (b.founders === true) html += `<p style=\"${F}font-size:11px;line-height:1.4;color:#8A96AB;margin:18px 0 0\">*$1M+ in revenue in 2026 at Buying Hero. Revenue, not profit. Our results. Not a promise. The calculator is an educational estimate, not financial or legal advice.</p>`;\nconst subject = (first ? first + ', ' : '') + (arv > 0 && mao > 0 ? 'your offer ladder for the ' + $f(arv) + ' deal' : 'your Deal Lab calculator results');\nreturn [{ json: { firstName: parts[0] || '', lastName: parts.slice(1).join(' '), email, phone, tags, note, subject, html } }];\n"
       }
     },
     {
@@ -154,6 +154,48 @@
           "name": "Header Auth account"
         }
       }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/conversations/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-04-15"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({type: \"Email\", contactId: $(\"Upsert Contact\").item.json.contact.id, subject: $(\"Validate + Map\").item.json.subject, html: $(\"Validate + Map\").item.json.html}) }}"
+      },
+      "name": "Send Breakdown Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ZLBSI9HFJzRmmIWi",
+          "name": "Header Auth account"
+        }
+      }
     }
   ],
   "connections": {
@@ -195,6 +237,17 @@
         [
           {
             "node": "Add Note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Note": {
+      "main": [
+        [
+          {
+            "node": "Send Breakdown Email",
             "type": "main",
             "index": 0
           }
