@@ -1,0 +1,205 @@
+{
+  "name": "Deal Lab: MAO calculator -> GHL",
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "id": "deallabcalc001",
+  "nodes": [
+    {
+      "id": "hook",
+      "name": "Calc Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "deallab-calc-0001",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "deallab-calc",
+        "responseMode": "onReceived",
+        "options": {
+          "allowedOrigins": "https://apply.deallabacademy.com,https://deallabacademy.com,https://jfeelio.github.io"
+        }
+      }
+    },
+    {
+      "id": "map",
+      "name": "Validate + Map",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nconst b = $json.body || {};\nconst s = v => (v ?? '').toString().trim().slice(0, 200);\nif (s(b.company)) return [];                       // honeypot\nconst email = s(b.email).toLowerCase(), digits = s(b.phone).replace(/\\D/g, '');\nif (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) return [];\nconst phone = digits.length === 10 ? '+1' + digits : (digits.length > 10 ? '+' + digits : '');\nconst num = v => { const x = Number(v); return Number.isFinite(x) ? Math.round(x) : 0; };\nconst $f = v => '$' + num(v).toLocaleString('en-US');\nconst d = b.deal || {};\nconst tags = ['dl-calculator', 'deal-lab'];\nif (b.smsConsent === true && phone) tags.push('dl-sms-consent');\nconst src = s(b.utm_source).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);\nif (src) tags.push('dl-calc-src-' + src);\nconst note = ['Deal Lab MAO calculator unlock',\n  'Deal: ARV ' + $f(d.arv) + ' | repairs ' + $f(d.repairs) + ' | ' + num(d.pct) + '% rule | fee ' + $f(d.fee),\n  'MAO ' + $f(d.mao) + ' | opening offer ' + $f(d.anchor) + (d.asking ? ' | seller asking ' + $f(d.asking) : ''),\n  'Interested in Founders Group: ' + (b.founders === true ? 'YES' : 'not asked/no'),\n  'Source: ' + (s(b.utm_source) || 'direct') + (s(b.utm_campaign) ? ' / ' + s(b.utm_campaign) : '') + ' | page ' + s(b.page)].join('\\n');\nconst parts = s(b.firstName).split(/\\s+/);\nreturn [{ json: { firstName: parts[0] || '', lastName: parts.slice(1).join(' '), email, phone, tags, note } }];\n"
+      }
+    },
+    {
+      "id": "Upsert Contact",
+      "name": "Upsert Contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/contacts/upsert",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify(Object.assign({locationId:\"ib5jEnyqqq06FIEqlVGs\", firstName:$json.firstName, lastName:$json.lastName, email:$json.email, source:\"Deal Lab MAO calculator\"}, $json.phone ? {phone:$json.phone} : {})) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ZLBSI9HFJzRmmIWi",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "Add Tags",
+      "name": "Add Tags",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $json.contact.id }}/tags",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({tags: $(\"Validate + Map\").item.json.tags}) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ZLBSI9HFJzRmmIWi",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "id": "Add Note",
+      "name": "Add Note",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $(\"Upsert Contact\").item.json.contact.id }}/notes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({body: $(\"Validate + Map\").item.json.note}) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ZLBSI9HFJzRmmIWi",
+          "name": "Header Auth account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Calc Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate + Map",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate + Map": {
+      "main": [
+        [
+          {
+            "node": "Upsert Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Contact": {
+      "main": [
+        [
+          {
+            "node": "Add Tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Tags": {
+      "main": [
+        [
+          {
+            "node": "Add Note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
