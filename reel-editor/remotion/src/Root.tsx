@@ -9,6 +9,7 @@ import {MathFloat, mathDefaults} from './MathFloat';
 import {MathReveal, mathRevealDefaults} from './MathReveal';
 import {Milestone, milestoneDefaults} from './Milestone';
 import {DealTracker, trackerDefaults} from './DealTracker';
+import {AdGrid, gridDefaults, AskBar, askDefaults, AdCta, ctaDefaults} from './AdGrid';
 import {RoadBar, roadDefaults} from './RoadBar';
 
 // Every composition is 1080x1920 @30 with a transparent background. render.py renders them as PNG sequences
@@ -37,5 +38,11 @@ export const Root: React.FC = () => (
                  durationInFrames={300} defaultProps={trackerDefaults} calculateMetadata={dur} />
     <Composition id="RoadBar" component={RoadBar as any} width={1080} height={1920} fps={30}
                  durationInFrames={300} defaultProps={roadDefaults} calculateMetadata={dur} />
+    <Composition id="AdGrid" component={AdGrid as any} width={1080} height={1920} fps={30}
+                 durationInFrames={150} defaultProps={gridDefaults} calculateMetadata={dur} />
+    <Composition id="AskBar" component={AskBar as any} width={1080} height={1920} fps={30}
+                 durationInFrames={150} defaultProps={askDefaults} calculateMetadata={dur} />
+    <Composition id="AdCta" component={AdCta as any} width={1080} height={1920} fps={30}
+                 durationInFrames={150} defaultProps={ctaDefaults} calculateMetadata={dur} />
   </>
 );
