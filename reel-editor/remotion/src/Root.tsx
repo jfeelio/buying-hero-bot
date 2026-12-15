@@ -7,6 +7,9 @@ import {HookTitle, hookDefaults} from './HookTitle';
 import {Timeline, timelineDefaults} from './Timeline';
 import {MathFloat, mathDefaults} from './MathFloat';
 import {MathReveal, mathRevealDefaults} from './MathReveal';
+import {Milestone, milestoneDefaults} from './Milestone';
+import {DealTracker, trackerDefaults} from './DealTracker';
+import {RoadBar, roadDefaults} from './RoadBar';
 
 // Every composition is 1080x1920 @30 with a transparent background. render.py renders them as PNG sequences
 // (props passed per reel from edit.json "remotion" entries) and overlays them at their start time.
@@ -28,5 +31,11 @@ export const Root: React.FC = () => (
                  durationInFrames={90} defaultProps={mathDefaults} calculateMetadata={dur} />
     <Composition id="MathReveal" component={MathReveal as any} width={1080} height={1920} fps={30}
                  durationInFrames={204} defaultProps={mathRevealDefaults} calculateMetadata={dur} />
+    <Composition id="Milestone" component={Milestone as any} width={1080} height={1920} fps={30}
+                 durationInFrames={300} defaultProps={milestoneDefaults} calculateMetadata={dur} />
+    <Composition id="DealTracker" component={DealTracker as any} width={1080} height={1920} fps={30}
+                 durationInFrames={300} defaultProps={trackerDefaults} calculateMetadata={dur} />
+    <Composition id="RoadBar" component={RoadBar as any} width={1080} height={1920} fps={30}
+                 durationInFrames={300} defaultProps={roadDefaults} calculateMetadata={dur} />
   </>
 );

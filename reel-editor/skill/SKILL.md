@@ -102,6 +102,14 @@ and only the winner ships. The first ~3 seconds decide the reel, so don't bet th
   comps in remotion/src and register them in Root.tsx. `npx remotion studio src/index.ts` previews live. Renders
   are cached by props in build/. Take spoken cue times from the WAVEFORM, not Whisper (Whisper put "November"
   0.3s early and the cut dropped it). `"caption_mute": [[a, b]]` hides captions while the graphic carries the info.
+- **Depth layers (built 2026-12-15, 7-figures reel):** graphics that sit BEHIND him. edit.json `"layers": [{"comp","start","end",
+  "props","behind": true}]`, then `python layers.py <reel>` BEFORE `reel.py build` (it keeps the clean cut in build/raw_plate.mov and
+  bakes the layers into raw.mov). New comps: **Milestone** (words slam in on cue + real odometer + confetti; pass `"number": null`
+  for no counter), **DealTracker** (red X obstacles flip to green checks as he solves them, then a CLOSED stamp), **RoadBar**.
+  Best when there is wall above his head. If he points up, put the number where his finger is. Use premium `"grade": "none"` with
+  layers (the light grade greys the white text) and `"caption_wrap": 760, "caption_y": 1225` to clear IG and TikTok in one file.
+- **Raw cuts:** Whisper word-ends touch the next word, so gaps look like 0 s. A short dip inside a word can be a "t"/"k" closure
+  ("encoun-t-er"), not the end. Check the waveform and listen before setting a cut end. qa.py does not catch captions wider than the frame.
 - **Hook headline card:** overlay `{"mode": "title", "start": 0, "end": 2.8, "y": 330, "lines": [{"text": "12 months
   in.", "size": 100}, {"text": "1 lesson.", "blue": true, "size": 130}]}` sits above his head for the first ~3s.
 - See the Hook Lab tab in the Content Ideas sheet for idea-level hooks.
@@ -192,6 +200,12 @@ and caption.txt are final. That adds/updates the Content Tracker row and uploads
 what the cloud scheduler posts from. Re-run it after every new version (v2, v3…).
 Tell him the Downloads path and summarize what was added (with timestamps) and anything you
 chose not to do and why. Paste the caption. Iterate as v2, v3… in the same folder.
+
+**After it posts, archive it (Jorge 2026-12-01: "clean up what we've posted in archives").** Move the reel folder to
+`D:\Reels\_Archive\` (superseded/never-posted cuts go there too). `D:\Reels` top level = only work in progress plus
+`Random Raw Takes` and `_redact`. `reel.py history` still reads the archive, `--scan` skips it, and Posted tracker rows
+don't need the files. The Proposed Reels page (https://claude.ai/artifact/KfUJTLsmKTdBfJNSi1raGf) has a matching
+Archive section with IG stats: move the card there too.
 
 ## Style rules (Jorge-approved — keep these)
 
@@ -313,6 +327,9 @@ Jorge-approved rules (11-17):
   payoff words, `big` = one oversized serif word alone (1-2 per reel).
 - Lists (`premium.lists`): rapid-fire enumerations. Each word whips in big, alternating Anton/serif, all white.
   Keep the classic list's pop SFX timed to each word.
+- **Quiet reels (Jorge 12-10: "captions only once or twice and tastefully... let the reel do its work"):** `"caption_only": [[a,b],...]`
+  shows captions only in those windows; `"caption_y"` moves them (1310 = clear of his beard in desk selfies). Behind-head
+  stack lines take `"size"` (124 + hero `"y": 140` kept DAD./HUSBAND./DIRECTOR. readable above his cap).
 - Grade `"light"` is the default. The first grade was too dark ("whole reel looks too dark"), so don't go moodier.
 - Classic `icons` usually clash with the premium look; leave them out unless Jorge asks.
 - Delivery is the same: highest vN (or final*) in output/ is what content-sync posts.

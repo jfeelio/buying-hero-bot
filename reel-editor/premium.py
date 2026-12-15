@@ -25,6 +25,7 @@ edit.json "premium" block (word indices from `reel.py words`):
   caption_mute: [[a, b], ...]  no captions in these spans
   title:   {"text", "y"?: 262, "size"?: 40, "hide"?: [[a, b]]}  small standing pill title up top; auto-hides
            while any hero is up (they share the space above his head)
+  caption_wrap: px  max caption line width (default 960; 760 keeps lines clear of the IG/TikTok button rail)
   caption_y: px  caption top (default 1300); set it ~60px below his beard
   grade:   "light" (default) | "none"
   composites: [{"start", "end", "file": "screenshots/slide.png", "scale"?: 0.56, "x"?: 540}]
@@ -265,7 +266,7 @@ def plan(reel):
         lines, row, cw = [], [], 0
         for it in items:
             w = it["im"].width - 2 * it["pad"]
-            if row and cw + w > (subtle.get("wrap", 760) if quiet else 960): lines.append(row); row, cw = [], 0
+            if row and cw + w > (subtle.get("wrap", 760) if quiet else p.get("caption_wrap", 960)): lines.append(row); row, cw = [], 0
             row.append(it); cw += w + 22
         lines.append(row)
         y = p.get("caption_y", CAP_Y)
