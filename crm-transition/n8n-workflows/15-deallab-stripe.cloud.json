@@ -1,0 +1,837 @@
+{
+ "id": "deallabstripe1",
+ "name": "Deal Lab: Stripe purchases + refunds -> GHL",
+ "active": false,
+ "nodes": [
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "deallab-stripe",
+    "responseMode": "onReceived",
+    "options": {}
+   },
+   "id": "dd8edca0-5aec-5714-9b0c-c46a824895be",
+   "name": "Stripe Webhook",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "deallab-stripe-0001"
+  },
+  {
+   "parameters": {
+    "jsCode": "\n// Stripe sends events here. We only trust IDs from it: the object itself is re-fetched from Stripe's API next.\nconst e = $json.body || {};\nconst seen = $getWorkflowStaticData('global'); seen.events = seen.events || {};\nif (!e.id || seen.events[e.id]) return [];\nconst t = e.type, o = (e.data || {}).object || {};\nlet kind = null;\nif (t === 'checkout.session.completed' || t === 'checkout.session.async_payment_succeeded') kind = 'session';\nif (t === 'charge.refunded') kind = 'charge';\nif (!kind || !o.id) return [];\nseen.events[e.id] = Date.now();\nreturn [{ json: { kind, id: o.id, event: e.id, type: t, livemode: !!e.livemode } }];\n"
+   },
+   "id": "1183c350-687f-5b95-b57c-534cbf3c1f6f",
+   "name": "Route Event",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "GET",
+    "url": "={{ $json.kind === 'session' ? 'https://api.stripe.com/v1/checkout/sessions/' + $json.id + '?expand[]=line_items' : 'https://api.stripe.com/v1/charges/' + $json.id }}",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {}
+   },
+   "id": "2d494860-b474-504d-8d77-91924d70360a",
+   "name": "Fetch From Stripe",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    440,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "STRIPE_CRED_ID",
+     "name": "Stripe Deal Lab"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "deallab-stripe-test",
+    "responseMode": "onReceived",
+    "options": {}
+   },
+   "id": "b77fc51a-78a3-5baf-9030-a24afc7d2edb",
+   "name": "Test Webhook",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    260
+   ],
+   "webhookId": "deallab-stripe-test-0001"
+  },
+  {
+   "parameters": {
+    "jsCode": "\n// Test-only entry: accepts a Stripe-shaped checkout session or charge, guarded by a token. Remove after go-live testing.\nconst b = $json.body || {}, q = $json.query || {};\nif (q.token !== 'SET_TEST_TOKEN') return [];\nconst obj = b.object === 'checkout.session' || b.object === 'charge' ? b : null;\nreturn obj ? [{ json: obj }] : [];\n"
+   },
+   "id": "72bd0cbe-c521-5bde-90e5-77c1ab0a56ed",
+   "name": "Test Gate",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    260
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "\n// A paid checkout -> buyer record. Runs on the object fetched from Stripe (or the test entry).\nconst s = $json;\nif (s.object !== 'checkout.session' || s.payment_status !== 'paid') return [];\nconst seen = $getWorkflowStaticData('global'); seen.sessions = seen.sessions || {};\nif (seen.sessions[s.id]) return [];\nseen.sessions[s.id] = Date.now();\nconst OPEN = 'in February 2027';                  // keep in sync with /join/ and /welcome/ OPEN_DATE\nconst cd = s.customer_details || {};\nconst email = (cd.email || s.customer_email || '').toLowerCase().trim();\nif (!email) return [];\nconst full = (cd.name || '').trim(), parts = full.split(/\\s+/);\nconst digits = (cd.phone || '').replace(/\\D/g, '');\nconst phone = digits.length === 10 ? '+1' + digits : (digits.length > 10 ? '+' + digits : '');\nconst items = ((s.line_items || {}).data || []).map(d => d.description || '').join(' + ');\nconst vault = /vault/i.test(items) || (s.metadata || {}).plan === 'lifetime';\nconst plan = vault ? 'Course + Vault AI' : 'The Course';\nconst amt = '$' + ((s.amount_total || 0) / 100).toLocaleString('en-US', {minimumFractionDigits: 0});\nconst first = parts[0] || '';\nconst tags = ['deal-lab', 'dl-buyer', vault ? 'dl-buyer-vault' : 'dl-buyer-course', 'dl-founding'];\nif (!s.livemode) tags.push('dl-test-purchase');\nconst note = ['Deal Lab PURCHASE' + (s.livemode ? '' : ' (TEST MODE)'), 'Package: ' + plan + (items ? ' (' + items + ')' : ''),\n  'Paid: ' + amt + ' ' + (s.currency || 'usd').toUpperCase(), 'Stripe session: ' + s.id, 'Payment: ' + (s.payment_intent || '-'),\n  'Access opens ' + OPEN + '. Refund: full before opening, 14 days after.'].join('\\n');\nconst p = t => '<p style=\"font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#111;margin:0 0 14px\">' + t + '</p>';\nconst html = [\n  p('Hey ' + (first || 'there') + ','),\n  p(\"You're in. Thanks for joining <b>\" + plan + '</b> at the founding price. Your Stripe receipt comes separately.'),\n  p('<b>Access opens ' + OPEN + '.</b> On opening day I\\'ll email your login to this address. Founding members get in first.'),\n  p('While you wait:<br>&bull; <a href=\"https://deallabacademy.com/free/\">Join the free Deal Lab community</a> and start Module 01<br>&bull; <a href=\"https://deallabacademy.com/calculator/\">Run a deal through the MAO calculator</a>, the same math we use on every offer'),\n  p('Changed your mind? Full refund any time before access opens, and for 14 days after. Just reply to this email. <a href=\"https://deallabacademy.com/refunds/\">Refund Policy</a>'),\n  p('Glad you\\'re here.<br>Jorge<br>Deal Lab')].join('');\nconst alert = p('New Deal Lab purchase' + (s.livemode ? '' : ' <b>(TEST MODE)</b>') + ':') + p('<b>' + (full || email) + '</b><br>' + email + (phone ? '<br>' + phone : '') + '<br>' + plan + ' &middot; ' + amt);\nreturn [{ json: { email, firstName: first, lastName: parts.slice(1).join(' '), phone, tags, note, plan, amt,\n  subject: \"You're in: Deal Lab \" + plan, html, alertSubject: (s.livemode ? '' : '[TEST] ') + 'Deal Lab sale: ' + plan + ' ' + amt + ' - ' + (full || email), alertHtml: alert,\n  oppName: (full || email) + ' - Deal Lab', value: (s.amount_total || 0) / 100 } }];\n"
+   },
+   "id": "90f577e7-377c-5494-b7e6-26c44eb6a96b",
+   "name": "Purchase Map",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    700,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://services.leadconnectorhq.com/contacts/upsert",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify(Object.assign({locationId:\"ib5jEnyqqq06FIEqlVGs\", email:$json.email, source:\"Deal Lab checkout\"}, $json.firstName ? {firstName:$json.firstName, lastName:$json.lastName} : {}, $json.phone ? {phone:$json.phone} : {})) }}",
+    "options": {}
+   },
+   "id": "821a098b-033d-5a86-8066-3d2ea0ef0afc",
+   "name": "Upsert Buyer",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    920,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=https://services.leadconnectorhq.com/contacts/{{ $json.contact.id }}/tags",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({tags: $(\"Purchase Map\").item.json.tags}) }}",
+    "options": {}
+   },
+   "id": "c32c27e1-7c5c-5a6e-84fc-ed418de5e253",
+   "name": "Tag Buyer",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1140,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=https://services.leadconnectorhq.com/contacts/{{ $(\"Upsert Buyer\").item.json.contact.id }}/notes",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({body: $(\"Purchase Map\").item.json.note}) }}",
+    "options": {}
+   },
+   "id": "5c3406ff-1403-5226-b164-5414db62a28e",
+   "name": "Note Purchase",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1360,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://services.leadconnectorhq.com/opportunities/upsert",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({locationId:\"ib5jEnyqqq06FIEqlVGs\", pipelineId:\"iTEHhhWTE81puZ2d1dyb\", pipelineStageId:\"a0f5e23b-403f-4609-a7d7-fa68eefbfa8b\", contactId:$(\"Upsert Buyer\").item.json.contact.id, status:\"won\", name:$(\"Purchase Map\").item.json.oppName, monetaryValue:$(\"Purchase Map\").item.json.value}) }}",
+    "options": {}
+   },
+   "id": "98a285a5-5c96-577f-b180-973b851b6f85",
+   "name": "Opp Enrolled",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1580,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://services.leadconnectorhq.com/conversations/messages",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-04-15"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({type:\"Email\", contactId:$(\"Upsert Buyer\").item.json.contact.id, subject:$(\"Purchase Map\").item.json.subject, html:$(\"Purchase Map\").item.json.html}) }}",
+    "options": {}
+   },
+   "id": "e7346e8a-a951-513f-8b2d-2378e2db5d29",
+   "name": "Welcome Email",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1800,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://services.leadconnectorhq.com/conversations/messages",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-04-15"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({type:\"Email\", contactId:\"FldQYu4XyADkrrT7UFWo\", subject:$(\"Purchase Map\").item.json.alertSubject, html:$(\"Purchase Map\").item.json.alertHtml}) }}",
+    "options": {}
+   },
+   "id": "bcb8cf06-50bf-52be-b0a6-702ed576dd14",
+   "name": "Alert Jorge (sale)",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    2020,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "\n// A refunded charge -> mark the buyer refunded (access removal is manual until member logins exist).\nconst c = $json;\nif (c.object !== 'charge' || !(c.amount_refunded > 0)) return [];\nconst seen = $getWorkflowStaticData('global'); seen.refunds = seen.refunds || {};\nconst key = c.id + ':' + c.amount_refunded;\nif (seen.refunds[key]) return [];\nseen.refunds[key] = Date.now();\nconst bd = c.billing_details || {};\nconst email = (bd.email || c.receipt_email || '').toLowerCase().trim();\nif (!email) return [];\nconst amt = '$' + (c.amount_refunded / 100).toLocaleString('en-US');\nconst full = c.amount_refunded >= c.amount;\nconst p = t => '<p style=\"font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#111;margin:0 0 14px\">' + t + '</p>';\nreturn [{ json: { email, tags: [full ? 'dl-refunded' : 'dl-partial-refund'], removeTags: full ? ['dl-buyer', 'dl-buyer-course', 'dl-buyer-vault'] : ['dl-none'],\n  note: ['Deal Lab REFUND' + (c.livemode ? '' : ' (TEST MODE)'), (full ? 'Full' : 'Partial') + ' refund: ' + amt, 'Charge: ' + c.id, full ? 'Remove course/Vault/paid Skool access.' : ''].filter(Boolean).join('\\n'),\n  alertSubject: (c.livemode ? '' : '[TEST] ') + 'Deal Lab refund: ' + amt + ' - ' + email,\n  alertHtml: p('Deal Lab refund' + (c.livemode ? '' : ' <b>(TEST MODE)</b>') + ': <b>' + email + '</b>, ' + amt + (full ? ' (full).' : ' (partial).')) + (full ? p('Remove their course, Vault and paid Skool access.') : '') } }];\n"
+   },
+   "id": "6b38da5e-2749-56f2-8cab-14bd520b0107",
+   "name": "Refund Map",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    700,
+    260
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://services.leadconnectorhq.com/contacts/upsert",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify(Object.assign({locationId:\"ib5jEnyqqq06FIEqlVGs\", email:$json.email, source:\"Deal Lab checkout\"}, $json.firstName ? {firstName:$json.firstName, lastName:$json.lastName} : {}, $json.phone ? {phone:$json.phone} : {})) }}",
+    "options": {}
+   },
+   "id": "b3c8d65f-1946-5da9-80a7-6c31e0b3d8e6",
+   "name": "Upsert Refunded",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    920,
+    260
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=https://services.leadconnectorhq.com/contacts/{{ $json.contact.id }}/tags",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({tags: $(\"Refund Map\").item.json.tags}) }}",
+    "options": {}
+   },
+   "id": "cc5f816a-5568-5b72-b64f-325a72433b68",
+   "name": "Tag Refunded",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1140,
+    260
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "DELETE",
+    "url": "=https://services.leadconnectorhq.com/contacts/{{ $(\"Upsert Refunded\").item.json.contact.id }}/tags",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({tags: $(\"Refund Map\").item.json.removeTags}) }}",
+    "options": {}
+   },
+   "id": "49bacfeb-e302-5439-ae40-8a2a230b7865",
+   "name": "Untag Buyer",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1360,
+    260
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=https://services.leadconnectorhq.com/contacts/{{ $(\"Upsert Refunded\").item.json.contact.id }}/notes",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({body: $(\"Refund Map\").item.json.note}) }}",
+    "options": {}
+   },
+   "id": "7735a0f7-d78b-5314-bd61-35e12f598088",
+   "name": "Note Refund",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1580,
+    260
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://services.leadconnectorhq.com/opportunities/upsert",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({locationId:\"ib5jEnyqqq06FIEqlVGs\", pipelineId:\"iTEHhhWTE81puZ2d1dyb\", pipelineStageId:\"a0f5e23b-403f-4609-a7d7-fa68eefbfa8b\", contactId:$(\"Upsert Refunded\").item.json.contact.id, status:\"lost\", name:$(\"Refund Map\").item.json.email + \" - Deal Lab (refunded)\"}) }}",
+    "options": {}
+   },
+   "id": "c56f62bb-28e8-5a43-9e01-66af3a74b08e",
+   "name": "Opp Refunded",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1800,
+    400
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://services.leadconnectorhq.com/conversations/messages",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-04-15"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({type:\"Email\", contactId:\"FldQYu4XyADkrrT7UFWo\", subject:$(\"Refund Map\").item.json.alertSubject, html:$(\"Refund Map\").item.json.alertHtml}) }}",
+    "options": {}
+   },
+   "id": "b43952b6-4c49-594a-b859-a0139aa28e29",
+   "name": "Alert Jorge (refund)",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1800,
+    260
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Stripe Webhook": {
+   "main": [
+    [
+     {
+      "node": "Route Event",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Route Event": {
+   "main": [
+    [
+     {
+      "node": "Fetch From Stripe",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Fetch From Stripe": {
+   "main": [
+    [
+     {
+      "node": "Purchase Map",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Refund Map",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Test Webhook": {
+   "main": [
+    [
+     {
+      "node": "Test Gate",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Test Gate": {
+   "main": [
+    [
+     {
+      "node": "Purchase Map",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Refund Map",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Purchase Map": {
+   "main": [
+    [
+     {
+      "node": "Upsert Buyer",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Upsert Buyer": {
+   "main": [
+    [
+     {
+      "node": "Tag Buyer",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Tag Buyer": {
+   "main": [
+    [
+     {
+      "node": "Note Purchase",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Note Purchase": {
+   "main": [
+    [
+     {
+      "node": "Opp Enrolled",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Opp Enrolled": {
+   "main": [
+    [
+     {
+      "node": "Welcome Email",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Welcome Email": {
+   "main": [
+    [
+     {
+      "node": "Alert Jorge (sale)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Refund Map": {
+   "main": [
+    [
+     {
+      "node": "Upsert Refunded",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Upsert Refunded": {
+   "main": [
+    [
+     {
+      "node": "Tag Refunded",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Tag Refunded": {
+   "main": [
+    [
+     {
+      "node": "Untag Buyer",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Untag Buyer": {
+   "main": [
+    [
+     {
+      "node": "Note Refund",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Note Refund": {
+   "main": [
+    [
+     {
+      "node": "Opp Refunded",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Opp Refunded": {
+   "main": [
+    [
+     {
+      "node": "Alert Jorge (refund)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "timezone": "America/New_York"
+ },
+ "staticData": null,
+ "pinData": {}
+}
