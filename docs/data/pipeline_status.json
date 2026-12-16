@@ -1,10 +1,10 @@
 {
   "foreclosures": {
-    "last_run": "2026-12-15T14:15:10Z",
+    "last_run": "2026-12-16T14:15:07Z",
     "status": "success",
-    "records_added": 1,
-    "run_id": "49559621123",
-    "run_url": "https://github.com/jfeelio/buying-hero-bot/actions/runs/49559621123"
+    "records_added": 4,
+    "run_id": "49816282023",
+    "run_url": "https://github.com/jfeelio/buying-hero-bot/actions/runs/49816282023"
   },
   "probate": {
     "last_run": "2026-12-16T07:23:33Z",
