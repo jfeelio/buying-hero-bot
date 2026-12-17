@@ -7,11 +7,11 @@
     "run_url": "https://github.com/jfeelio/buying-hero-bot/actions/runs/49816282023"
   },
   "probate": {
-    "last_run": "2026-12-16T07:23:33Z",
-    "status": "failure",
-    "records_added": 0,
-    "run_id": "49743224865",
-    "run_url": "https://github.com/jfeelio/buying-hero-bot/actions/runs/49743224865"
+    "last_run": "2026-12-17T07:25:20Z",
+    "status": "success",
+    "records_added": 8,
+    "run_id": "50000204492",
+    "run_url": "https://github.com/jfeelio/buying-hero-bot/actions/runs/50000204492"
   },
   "tax_deed": {
     "last_run": "2026-12-16T15:16:40Z",
