@@ -1,0 +1,320 @@
+{
+ "id": "dladsreport01",
+ "name": "Deal Lab: daily Meta ads report -> Jorge",
+ "active": false,
+ "settings": {
+  "executionOrder": "v1",
+  "timezone": "America/New_York"
+ },
+ "nodes": [
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "0 8 * * *"
+      }
+     ]
+    }
+   },
+   "name": "Daily 8 AM ET",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "url": "https://graph.facebook.com/v21.0/act_2246927459494790/insights",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpQueryAuth",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "level",
+       "value": "ad"
+      },
+      {
+       "name": "date_preset",
+       "value": "yesterday"
+      },
+      {
+       "name": "fields",
+       "value": "campaign_name,ad_name,ad_id,spend,impressions,reach,frequency,cpm,inline_link_clicks,inline_link_click_ctr,cost_per_inline_link_click,actions"
+      },
+      {
+       "name": "filtering",
+       "value": "[{\"field\": \"campaign.name\", \"operator\": \"CONTAIN\", \"value\": \"Deal Lab\"}]"
+      },
+      {
+       "name": "limit",
+       "value": "200"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "name": "Meta Yesterday",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    220,
+    0
+   ],
+   "credentials": {
+    "httpQueryAuth": {
+     "id": "metaadsread01",
+     "name": "Meta Ads Read (ads_read)"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "url": "https://graph.facebook.com/v21.0/act_2246927459494790/insights",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpQueryAuth",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "level",
+       "value": "ad"
+      },
+      {
+       "name": "date_preset",
+       "value": "maximum"
+      },
+      {
+       "name": "fields",
+       "value": "campaign_name,ad_name,ad_id,spend,impressions,reach,frequency,cpm,inline_link_clicks,inline_link_click_ctr,cost_per_inline_link_click,actions"
+      },
+      {
+       "name": "filtering",
+       "value": "[{\"field\": \"campaign.name\", \"operator\": \"CONTAIN\", \"value\": \"Deal Lab\"}]"
+      },
+      {
+       "name": "limit",
+       "value": "200"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "name": "Meta Lifetime",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    440,
+    0
+   ],
+   "credentials": {
+    "httpQueryAuth": {
+     "id": "metaadsread01",
+     "name": "Meta Ads Read (ads_read)"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://services.leadconnectorhq.com/contacts/search",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-07-28"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({locationId: \"ib5jEnyqqq06FIEqlVGs\", pageLimit: 500, filters: [{field: \"tags\", operator: \"contains\", value: \"dl-apply\"}]}) }}",
+    "options": {}
+   },
+   "name": "GHL Applicants",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    660,
+    0
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const TZ = 'America/New_York';\nconst etDate = d => new Date(d).toLocaleDateString('en-CA', {timeZone: TZ});\nconst now = new Date();\nconst yday = etDate(now.getTime() - 24*3600*1000);\nconst ydayLabel = new Date(now.getTime() - 24*3600*1000).toLocaleDateString('en-US', {timeZone: TZ, weekday:'short', month:'short', day:'numeric'});\nconst num = v => Number(v || 0);\nconst money = v => '$' + num(v).toFixed(2);\nconst pct = v => (num(v)).toFixed(2) + '%';\n\nfunction act(row, types) {\n  for (const t of types) {\n    const a = (row.actions || []).find(x => x.action_type === t);\n    if (a) return num(a.value);\n  }\n  return 0;\n}\nfunction adKey(name) {\n  const m = String(name || '').match(/\\bad(\\d+[a-z]?)\\b/i);\n  return m ? 'ad' + m[1].toLowerCase() : 'other';\n}\nfunction summarize(rows) {\n  const by = {};\n  for (const r of rows) {\n    const k = adKey(r.ad_name);\n    const o = by[k] = by[k] || {key:k, name:r.ad_name, spend:0, impr:0, reach:0, clicks:0, views3s:0, metaLeads:0};\n    o.spend += num(r.spend); o.impr += num(r.impressions); o.reach += num(r.reach);\n    o.clicks += num(r.inline_link_clicks);\n    o.views3s += act(r, ['video_view']);\n    o.metaLeads += act(r, ['offsite_conversion.fb_pixel_lead', 'lead']);\n  }\n  return by;\n}\nconst yRows = ($('Meta Yesterday').first().json.data) || [];\nconst lRows = ($('Meta Lifetime').first().json.data) || [];\nconst Y = summarize(yRows), L = summarize(lRows);\n\n// GHL applicants (exclude Jorge's own contact and test contacts)\nconst contacts = ($('GHL Applicants').first().json.contacts || [])\n  .filter(c => c.id !== 'FldQYu4XyADkrrT7UFWo' && !/test/i.test(c.source || '') && !/^test$/i.test(c.firstName || ''));\nconst apps = {};\nfor (const c of contacts) {\n  const tags = c.tags || [];\n  const adTag = tags.find(t => /^dl-ad-/.test(t));\n  const k = adTag ? adTag.replace(/^dl-ad-/, '') : 'organic';\n  const o = apps[k] = apps[k] || {total:0, yday:0, booked:0, bookedY:0};\n  o.total++;\n  if (etDate(c.dateAdded) === yday) o.yday++;\n  if (tags.includes('dl-booked')) { o.booked++; if (etDate(c.dateUpdated || c.dateAdded) === yday) o.bookedY++; }\n}\n\nconst keys = [...new Set([...Object.keys(L), ...Object.keys(Y)])].sort();\nlet ySpend = 0, lSpend = 0, yApps = 0, lApps = 0, lBooked = 0;\nconst alerts = [];\nconst rowsHtml = keys.map(k => {\n  const y = Y[k] || {spend:0, impr:0, clicks:0, views3s:0, metaLeads:0};\n  const l = L[k] || {spend:0, impr:0, reach:0, clicks:0, views3s:0, metaLeads:0};\n  const a = apps[k] || {total:0, yday:0, booked:0};\n  ySpend += y.spend; lSpend += l.spend; yApps += a.yday; lApps += a.total; lBooked += a.booked;\n  const freq = l.reach ? l.impr / l.reach : 0;\n  const ctr = l.impr ? 100 * l.clicks / l.impr : 0;\n  const hook = l.impr ? 100 * l.views3s / l.impr : 0;\n  const cpa = a.total ? l.spend / a.total : null;\n  const cpm = l.impr ? 1000 * l.spend / l.impr : 0;\n  if (y.spend >= 20 && a.yday === 0) alerts.push(`${k}: spent ${money(y.spend)} yesterday with 0 applications.`);\n  if (l.spend >= 60 && a.total === 0) alerts.push(`${k}: ${money(l.spend)} total and still 0 applications. Time to swap the creative.`);\n  if (freq > 2.5) alerts.push(`${k}: frequency ${freq.toFixed(1)}. The same people are seeing it too often.`);\n  if (l.impr >= 2000 && ctr < 0.7) alerts.push(`${k}: link CTR ${ctr.toFixed(2)}% (under 0.7%). The ad isn't earning clicks.`);\n  if (l.impr >= 2000 && hook < 20) alerts.push(`${k}: hook rate ${hook.toFixed(0)}% (under 20%). The first 3 seconds aren't stopping the scroll.`);\n  if (cpa !== null && a.total >= 3 && cpa > 60) alerts.push(`${k}: ${money(cpa)} per application (over $60).`);\n  const td = 'style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\"';\n  return `<tr><td style=\"padding:6px 10px;border-bottom:1px solid #eee\"><b>${k}</b></td>\n    <td ${td}>${money(y.spend)}<br><span style=\"color:#888\">${money(l.spend)}</span></td>\n    <td ${td}>${y.impr.toLocaleString()}<br><span style=\"color:#888\">${l.impr.toLocaleString()}</span></td>\n    <td ${td}>${money(cpm)}</td><td ${td}>${hook.toFixed(0)}%</td>\n    <td ${td}>${y.clicks}<br><span style=\"color:#888\">${l.clicks}</span></td><td ${td}>${ctr.toFixed(2)}%</td>\n    <td ${td}>${freq.toFixed(2)}</td>\n    <td ${td}>${a.yday}<br><span style=\"color:#888\">${a.total}</span></td>\n    <td ${td}>${a.booked}</td>\n    <td ${td}>${cpa === null ? '-' : money(cpa)}</td>\n    <td ${td}>${y.metaLeads}<br><span style=\"color:#888\">${l.metaLeads}</span></td></tr>`;\n}).join('');\n\nconst organic = apps.organic || {total:0, yday:0};\nconst send = ySpend > 0 || yApps > 0;\nconst cpaAll = lApps ? money(lSpend / lApps) : '-';\nconst subject = `Deal Lab ads ${ydayLabel}: ${money(ySpend)} spent, ${yApps} application${yApps===1?'':'s'} (total ${lApps} for ${money(lSpend)})`;\nconst th = 'style=\"padding:6px 10px;border-bottom:2px solid #333;text-align:right;font-size:12px\"';\nconst html = `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222\">\n<h2 style=\"margin:0 0 4px\">Deal Lab ads: ${ydayLabel}</h2>\n<p style=\"margin:0 0 12px\">Yesterday: <b>${money(ySpend)}</b> spent, <b>${yApps}</b> application(s). Since launch: <b>${money(lSpend)}</b>, <b>${lApps}</b> applications, <b>${lBooked}</b> booked calls, <b>${cpaAll}</b> per application.</p>\n${alerts.length ? `<div style=\"background:#fff4e5;border-left:4px solid #f0a020;padding:8px 12px;margin:0 0 12px\"><b>Needs a look</b><br>${alerts.join('<br>')}</div>` : `<p style=\"color:#2e7d32;margin:0 0 12px\">No red flags.</p>`}\n<table style=\"border-collapse:collapse;font-size:13px\"><tr>\n<th style=\"padding:6px 10px;border-bottom:2px solid #333;text-align:left;font-size:12px\">Ad</th>\n<th ${th}>Spend</th><th ${th}>Impr.</th><th ${th}>CPM</th><th ${th}>Hook rate</th><th ${th}>Link clicks</th><th ${th}>CTR</th><th ${th}>Freq.</th>\n<th ${th}>Applications (GHL)</th><th ${th}>Booked</th><th ${th}>$ / application</th><th ${th}>Meta leads</th></tr>${rowsHtml}</table>\n<p style=\"color:#888;font-size:12px\">Top number = yesterday, grey = since launch. CPM, hook rate, CTR, frequency and $/application are since launch. Applications come from GHL (tag dl-ad-*), which is the real count; \"Meta leads\" is what the pixel reported. Organic applications since launch (no ad tag): ${organic.total}.</p>\n<p style=\"color:#888;font-size:12px\">Rules of thumb: don't change anything in the first 3 days (Meta is still learning). Hook rate under 20% or CTR under 0.7% means the creative is the problem; good clicks but no applications means the landing page is the problem.</p></div>`;\nreturn [{json: {send, subject, html, ySpend, yApps, lSpend, lApps, alerts}}];"
+   },
+   "name": "Build Report",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    880,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose"
+     },
+     "conditions": [
+      {
+       "id": "c1",
+       "leftValue": "={{ $json.send }}",
+       "rightValue": true,
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   },
+   "name": "Anything to report?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1100,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://services.leadconnectorhq.com/conversations/messages",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Version",
+       "value": "2021-04-15"
+      },
+      {
+       "name": "Content-Type",
+       "value": "application/json"
+      },
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({type:\"Email\", contactId:\"FldQYu4XyADkrrT7UFWo\", subject:$json.subject, html:$json.html}) }}",
+    "options": {}
+   },
+   "name": "Email Jorge",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1320,
+    -80
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "ZLBSI9HFJzRmmIWi",
+     "name": "Header Auth account"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Daily 8 AM ET": {
+   "main": [
+    [
+     {
+      "node": "Meta Yesterday",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Meta Yesterday": {
+   "main": [
+    [
+     {
+      "node": "Meta Lifetime",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Meta Lifetime": {
+   "main": [
+    [
+     {
+      "node": "GHL Applicants",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "GHL Applicants": {
+   "main": [
+    [
+     {
+      "node": "Build Report",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Build Report": {
+   "main": [
+    [
+     {
+      "node": "Anything to report?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Anything to report?": {
+   "main": [
+    [
+     {
+      "node": "Email Jorge",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    []
+   ]
+  }
+ }
+}
