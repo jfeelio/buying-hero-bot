@@ -14,10 +14,10 @@
     "run_url": "https://github.com/jfeelio/buying-hero-bot/actions/runs/51746823280"
   },
   "tax_deed": {
-    "last_run": "2026-12-24T15:17:09Z",
+    "last_run": "2026-12-25T15:16:36Z",
     "status": "success",
-    "records_added": 0,
-    "run_id": "51612254330",
-    "run_url": "https://github.com/jfeelio/buying-hero-bot/actions/runs/51612254330"
+    "records_added": 1,
+    "run_id": "51805238039",
+    "run_url": "https://github.com/jfeelio/buying-hero-bot/actions/runs/51805238039"
   }
 }
