@@ -1,320 +1,586 @@
 {
- "id": "dladsreport01",
- "name": "Deal Lab: daily Meta ads report -> Jorge",
- "active": false,
- "settings": {
-  "executionOrder": "v1",
-  "timezone": "America/New_York"
- },
- "nodes": [
-  {
-   "parameters": {
-    "rule": {
-     "interval": [
-      {
-       "field": "cronExpression",
-       "expression": "0 8 * * *"
-      }
-     ]
-    }
-   },
-   "name": "Daily 8 AM ET",
-   "type": "n8n-nodes-base.scheduleTrigger",
-   "typeVersion": 1.2,
-   "position": [
-    0,
-    0
-   ]
-  },
-  {
-   "parameters": {
-    "url": "https://graph.facebook.com/v21.0/act_2246927459494790/insights",
-    "authentication": "genericCredentialType",
-    "genericAuthType": "httpQueryAuth",
-    "sendQuery": true,
-    "queryParameters": {
-     "parameters": [
-      {
-       "name": "level",
-       "value": "ad"
+  "id": "dladsreport01",
+  "name": "Daily ads report -> Jorge (live check, analysis, recommendations)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
       },
-      {
-       "name": "date_preset",
-       "value": "yesterday"
-      },
-      {
-       "name": "fields",
-       "value": "campaign_name,ad_name,ad_id,spend,impressions,reach,frequency,cpm,inline_link_clicks,inline_link_click_ctr,cost_per_inline_link_click,actions"
-      },
-      {
-       "name": "filtering",
-       "value": "[{\"field\": \"campaign.name\", \"operator\": \"CONTAIN\", \"value\": \"Deal Lab\"}]"
-      },
-      {
-       "name": "limit",
-       "value": "200"
-      }
-     ]
+      "name": "Daily 8 AM ET",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
     },
-    "options": {}
-   },
-   "name": "Meta Yesterday",
-   "type": "n8n-nodes-base.httpRequest",
-   "typeVersion": 4.2,
-   "position": [
-    220,
-    0
-   ],
-   "credentials": {
-    "httpQueryAuth": {
-     "id": "metaadsread01",
-     "name": "Meta Ads Read (ads_read)"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "url": "https://graph.facebook.com/v21.0/act_2246927459494790/insights",
-    "authentication": "genericCredentialType",
-    "genericAuthType": "httpQueryAuth",
-    "sendQuery": true,
-    "queryParameters": {
-     "parameters": [
-      {
-       "name": "level",
-       "value": "ad"
+    {
+      "id": "adstatus",
+      "name": "Ad Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "metaadsread01",
+          "name": "Meta Ads Read (ads_read)"
+        }
       },
-      {
-       "name": "date_preset",
-       "value": "maximum"
-      },
-      {
-       "name": "fields",
-       "value": "campaign_name,ad_name,ad_id,spend,impressions,reach,frequency,cpm,inline_link_clicks,inline_link_click_ctr,cost_per_inline_link_click,actions"
-      },
-      {
-       "name": "filtering",
-       "value": "[{\"field\": \"campaign.name\", \"operator\": \"CONTAIN\", \"value\": \"Deal Lab\"}]"
-      },
-      {
-       "name": "limit",
-       "value": "200"
+      "parameters": {
+        "url": "https://graph.facebook.com/v21.0/act_2246927459494790/ads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "name,effective_status,issues_info,ad_review_feedback,campaign{name,effective_status,daily_budget},adset{effective_status,start_time,end_time,daily_budget}"
+            },
+            {
+              "name": "limit",
+              "value": "200"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
       }
-     ]
     },
-    "options": {}
-   },
-   "name": "Meta Lifetime",
-   "type": "n8n-nodes-base.httpRequest",
-   "typeVersion": 4.2,
-   "position": [
-    440,
-    0
-   ],
-   "credentials": {
-    "httpQueryAuth": {
-     "id": "metaadsread01",
-     "name": "Meta Ads Read (ads_read)"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "method": "POST",
-    "url": "https://services.leadconnectorhq.com/contacts/search",
-    "authentication": "genericCredentialType",
-    "genericAuthType": "httpHeaderAuth",
-    "sendHeaders": true,
-    "headerParameters": {
-     "parameters": [
-      {
-       "name": "Version",
-       "value": "2021-07-28"
+    {
+      "id": "metadaily",
+      "name": "Meta Daily",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "metaadsread01",
+          "name": "Meta Ads Read (ads_read)"
+        }
       },
-      {
-       "name": "Content-Type",
-       "value": "application/json"
-      },
-      {
-       "name": "Accept",
-       "value": "application/json"
+      "parameters": {
+        "url": "https://graph.facebook.com/v21.0/act_2246927459494790/insights",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "level",
+              "value": "ad"
+            },
+            {
+              "name": "fields",
+              "value": "campaign_name,ad_name,ad_id,spend,impressions,reach,inline_link_clicks,actions,results"
+            },
+            {
+              "name": "limit",
+              "value": "200"
+            },
+            {
+              "name": "date_preset",
+              "value": "last_7d"
+            },
+            {
+              "name": "time_increment",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
       }
-     ]
     },
-    "sendBody": true,
-    "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify({locationId: \"ib5jEnyqqq06FIEqlVGs\", pageLimit: 500, filters: [{field: \"tags\", operator: \"contains\", value: \"dl-apply\"}]}) }}",
-    "options": {}
-   },
-   "name": "GHL Applicants",
-   "type": "n8n-nodes-base.httpRequest",
-   "typeVersion": 4.2,
-   "position": [
-    660,
-    0
-   ],
-   "credentials": {
-    "httpHeaderAuth": {
-     "id": "ZLBSI9HFJzRmmIWi",
-     "name": "Header Auth account"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "jsCode": "const TZ = 'America/New_York';\nconst etDate = d => new Date(d).toLocaleDateString('en-CA', {timeZone: TZ});\nconst now = new Date();\nconst yday = etDate(now.getTime() - 24*3600*1000);\nconst ydayLabel = new Date(now.getTime() - 24*3600*1000).toLocaleDateString('en-US', {timeZone: TZ, weekday:'short', month:'short', day:'numeric'});\nconst num = v => Number(v || 0);\nconst money = v => '$' + num(v).toFixed(2);\nconst pct = v => (num(v)).toFixed(2) + '%';\n\nfunction act(row, types) {\n  for (const t of types) {\n    const a = (row.actions || []).find(x => x.action_type === t);\n    if (a) return num(a.value);\n  }\n  return 0;\n}\nfunction adKey(name) {\n  const m = String(name || '').match(/\\bad(\\d+[a-z]?)\\b/i);\n  return m ? 'ad' + m[1].toLowerCase() : 'other';\n}\nfunction summarize(rows) {\n  const by = {};\n  for (const r of rows) {\n    const k = adKey(r.ad_name);\n    const o = by[k] = by[k] || {key:k, name:r.ad_name, spend:0, impr:0, reach:0, clicks:0, views3s:0, metaLeads:0};\n    o.spend += num(r.spend); o.impr += num(r.impressions); o.reach += num(r.reach);\n    o.clicks += num(r.inline_link_clicks);\n    o.views3s += act(r, ['video_view']);\n    o.metaLeads += act(r, ['offsite_conversion.fb_pixel_lead', 'lead']);\n  }\n  return by;\n}\nconst yRows = ($('Meta Yesterday').first().json.data) || [];\nconst lRows = ($('Meta Lifetime').first().json.data) || [];\nconst Y = summarize(yRows), L = summarize(lRows);\n\n// GHL applicants (exclude Jorge's own contact and test contacts)\nconst contacts = ($('GHL Applicants').first().json.contacts || [])\n  .filter(c => c.id !== 'FldQYu4XyADkrrT7UFWo' && !/test/i.test(c.source || '') && !/^test$/i.test(c.firstName || ''));\nconst apps = {};\nfor (const c of contacts) {\n  const tags = c.tags || [];\n  const adTag = tags.find(t => /^dl-ad-/.test(t));\n  const k = adTag ? adTag.replace(/^dl-ad-/, '') : 'organic';\n  const o = apps[k] = apps[k] || {total:0, yday:0, booked:0, bookedY:0};\n  o.total++;\n  if (etDate(c.dateAdded) === yday) o.yday++;\n  if (tags.includes('dl-booked')) { o.booked++; if (etDate(c.dateUpdated || c.dateAdded) === yday) o.bookedY++; }\n}\n\nconst keys = [...new Set([...Object.keys(L), ...Object.keys(Y)])].sort();\nlet ySpend = 0, lSpend = 0, yApps = 0, lApps = 0, lBooked = 0;\nconst alerts = [];\nconst rowsHtml = keys.map(k => {\n  const y = Y[k] || {spend:0, impr:0, clicks:0, views3s:0, metaLeads:0};\n  const l = L[k] || {spend:0, impr:0, reach:0, clicks:0, views3s:0, metaLeads:0};\n  const a = apps[k] || {total:0, yday:0, booked:0};\n  ySpend += y.spend; lSpend += l.spend; yApps += a.yday; lApps += a.total; lBooked += a.booked;\n  const freq = l.reach ? l.impr / l.reach : 0;\n  const ctr = l.impr ? 100 * l.clicks / l.impr : 0;\n  const hook = l.impr ? 100 * l.views3s / l.impr : 0;\n  const cpa = a.total ? l.spend / a.total : null;\n  const cpm = l.impr ? 1000 * l.spend / l.impr : 0;\n  if (y.spend >= 20 && a.yday === 0) alerts.push(`${k}: spent ${money(y.spend)} yesterday with 0 applications.`);\n  if (l.spend >= 60 && a.total === 0) alerts.push(`${k}: ${money(l.spend)} total and still 0 applications. Time to swap the creative.`);\n  if (freq > 2.5) alerts.push(`${k}: frequency ${freq.toFixed(1)}. The same people are seeing it too often.`);\n  if (l.impr >= 2000 && ctr < 0.7) alerts.push(`${k}: link CTR ${ctr.toFixed(2)}% (under 0.7%). The ad isn't earning clicks.`);\n  if (l.impr >= 2000 && hook < 20) alerts.push(`${k}: hook rate ${hook.toFixed(0)}% (under 20%). The first 3 seconds aren't stopping the scroll.`);\n  if (cpa !== null && a.total >= 3 && cpa > 60) alerts.push(`${k}: ${money(cpa)} per application (over $60).`);\n  const td = 'style=\"padding:6px 10px;border-bottom:1px solid #eee;text-align:right\"';\n  return `<tr><td style=\"padding:6px 10px;border-bottom:1px solid #eee\"><b>${k}</b></td>\n    <td ${td}>${money(y.spend)}<br><span style=\"color:#888\">${money(l.spend)}</span></td>\n    <td ${td}>${y.impr.toLocaleString()}<br><span style=\"color:#888\">${l.impr.toLocaleString()}</span></td>\n    <td ${td}>${money(cpm)}</td><td ${td}>${hook.toFixed(0)}%</td>\n    <td ${td}>${y.clicks}<br><span style=\"color:#888\">${l.clicks}</span></td><td ${td}>${ctr.toFixed(2)}%</td>\n    <td ${td}>${freq.toFixed(2)}</td>\n    <td ${td}>${a.yday}<br><span style=\"color:#888\">${a.total}</span></td>\n    <td ${td}>${a.booked}</td>\n    <td ${td}>${cpa === null ? '-' : money(cpa)}</td>\n    <td ${td}>${y.metaLeads}<br><span style=\"color:#888\">${l.metaLeads}</span></td></tr>`;\n}).join('');\n\nconst organic = apps.organic || {total:0, yday:0};\nconst send = ySpend > 0 || yApps > 0;\nconst cpaAll = lApps ? money(lSpend / lApps) : '-';\nconst subject = `Deal Lab ads ${ydayLabel}: ${money(ySpend)} spent, ${yApps} application${yApps===1?'':'s'} (total ${lApps} for ${money(lSpend)})`;\nconst th = 'style=\"padding:6px 10px;border-bottom:2px solid #333;text-align:right;font-size:12px\"';\nconst html = `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222\">\n<h2 style=\"margin:0 0 4px\">Deal Lab ads: ${ydayLabel}</h2>\n<p style=\"margin:0 0 12px\">Yesterday: <b>${money(ySpend)}</b> spent, <b>${yApps}</b> application(s). Since launch: <b>${money(lSpend)}</b>, <b>${lApps}</b> applications, <b>${lBooked}</b> booked calls, <b>${cpaAll}</b> per application.</p>\n${alerts.length ? `<div style=\"background:#fff4e5;border-left:4px solid #f0a020;padding:8px 12px;margin:0 0 12px\"><b>Needs a look</b><br>${alerts.join('<br>')}</div>` : `<p style=\"color:#2e7d32;margin:0 0 12px\">No red flags.</p>`}\n<table style=\"border-collapse:collapse;font-size:13px\"><tr>\n<th style=\"padding:6px 10px;border-bottom:2px solid #333;text-align:left;font-size:12px\">Ad</th>\n<th ${th}>Spend</th><th ${th}>Impr.</th><th ${th}>CPM</th><th ${th}>Hook rate</th><th ${th}>Link clicks</th><th ${th}>CTR</th><th ${th}>Freq.</th>\n<th ${th}>Applications (GHL)</th><th ${th}>Booked</th><th ${th}>$ / application</th><th ${th}>Meta leads</th></tr>${rowsHtml}</table>\n<p style=\"color:#888;font-size:12px\">Top number = yesterday, grey = since launch. CPM, hook rate, CTR, frequency and $/application are since launch. Applications come from GHL (tag dl-ad-*), which is the real count; \"Meta leads\" is what the pixel reported. Organic applications since launch (no ad tag): ${organic.total}.</p>\n<p style=\"color:#888;font-size:12px\">Rules of thumb: don't change anything in the first 3 days (Meta is still learning). Hook rate under 20% or CTR under 0.7% means the creative is the problem; good clicks but no applications means the landing page is the problem.</p></div>`;\nreturn [{json: {send, subject, html, ySpend, yApps, lSpend, lApps, alerts}}];"
-   },
-   "name": "Build Report",
-   "type": "n8n-nodes-base.code",
-   "typeVersion": 2,
-   "position": [
-    880,
-    0
-   ]
-  },
-  {
-   "parameters": {
-    "conditions": {
-     "options": {
-      "caseSensitive": true,
-      "leftValue": "",
-      "typeValidation": "loose"
-     },
-     "conditions": [
-      {
-       "id": "c1",
-       "leftValue": "={{ $json.send }}",
-       "rightValue": true,
-       "operator": {
-        "type": "boolean",
-        "operation": "true",
-        "singleValue": true
-       }
-      }
-     ],
-     "combinator": "and"
-    },
-    "looseTypeValidation": true,
-    "options": {}
-   },
-   "name": "Anything to report?",
-   "type": "n8n-nodes-base.if",
-   "typeVersion": 2.2,
-   "position": [
-    1100,
-    0
-   ]
-  },
-  {
-   "parameters": {
-    "method": "POST",
-    "url": "https://services.leadconnectorhq.com/conversations/messages",
-    "authentication": "genericCredentialType",
-    "genericAuthType": "httpHeaderAuth",
-    "sendHeaders": true,
-    "headerParameters": {
-     "parameters": [
-      {
-       "name": "Version",
-       "value": "2021-04-15"
+    {
+      "id": "metatoday",
+      "name": "Meta Today",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "metaadsread01",
+          "name": "Meta Ads Read (ads_read)"
+        }
       },
-      {
-       "name": "Content-Type",
-       "value": "application/json"
-      },
-      {
-       "name": "Accept",
-       "value": "application/json"
+      "parameters": {
+        "url": "https://graph.facebook.com/v21.0/act_2246927459494790/insights",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "level",
+              "value": "ad"
+            },
+            {
+              "name": "fields",
+              "value": "campaign_name,ad_name,ad_id,spend,impressions,reach,inline_link_clicks,actions,results"
+            },
+            {
+              "name": "limit",
+              "value": "200"
+            },
+            {
+              "name": "date_preset",
+              "value": "today"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
       }
-     ]
     },
-    "sendBody": true,
-    "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify({type:\"Email\", contactId:\"FldQYu4XyADkrrT7UFWo\", subject:$json.subject, html:$json.html}) }}",
-    "options": {}
-   },
-   "name": "Email Jorge",
-   "type": "n8n-nodes-base.httpRequest",
-   "typeVersion": 4.2,
-   "position": [
-    1320,
-    -80
-   ],
-   "credentials": {
-    "httpHeaderAuth": {
-     "id": "ZLBSI9HFJzRmmIWi",
-     "name": "Header Auth account"
+    {
+      "id": "metalifetime",
+      "name": "Meta Lifetime",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "metaadsread01",
+          "name": "Meta Ads Read (ads_read)"
+        }
+      },
+      "parameters": {
+        "url": "https://graph.facebook.com/v21.0/act_2246927459494790/insights",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "level",
+              "value": "ad"
+            },
+            {
+              "name": "fields",
+              "value": "campaign_name,ad_name,ad_id,spend,impressions,reach,inline_link_clicks,actions,results"
+            },
+            {
+              "name": "limit",
+              "value": "200"
+            },
+            {
+              "name": "date_preset",
+              "value": "maximum"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "adaccount",
+      "name": "Ad Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "metaadsread01",
+          "name": "Meta Ads Read (ads_read)"
+        }
+      },
+      "parameters": {
+        "url": "https://graph.facebook.com/v21.0/act_2246927459494790",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "account_status,disable_reason"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "ignewfollowers",
+      "name": "IG New Followers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "metaadsread01",
+          "name": "Meta Ads Read (ads_read)"
+        }
+      },
+      "parameters": {
+        "url": "https://graph.facebook.com/v21.0/17841401750000052/insights",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "metric",
+              "value": "follower_count"
+            },
+            {
+              "name": "period",
+              "value": "day"
+            },
+            {
+              "name": "since",
+              "value": "={{ Math.floor(Date.now()/1000)-8*86400 }}"
+            },
+            {
+              "name": "until",
+              "value": "={{ Math.floor(Date.now()/1000) }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/contacts/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({locationId: \"ib5jEnyqqq06FIEqlVGs\", pageLimit: 500, filters: [{field: \"tags\", operator: \"contains\", value: \"dl-apply\"}]}) }}",
+        "options": {}
+      },
+      "name": "GHL Applicants",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ZLBSI9HFJzRmmIWi",
+          "name": "Header Auth account"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "buildfacts",
+      "name": "Build Facts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const TZ='America/New_York', H=3600e3;\nconst now=globalThis.__NOW?new Date(globalThis.__NOW):new Date();\nconst etDate=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:TZ});\nconst label=d=>new Date(d).toLocaleDateString('en-US',{timeZone:TZ,weekday:'short',month:'short',day:'numeric'});\nconst num=v=>Number(v||0), money=v=>'$'+num(v).toFixed(2), r2=v=>Math.round(v*100)/100;\nconst today=etDate(now), yday=etDate(now.getTime()-24*H);\nconst get=n=>{try{return $(n).first().json||{};}catch(e){return {error:String(e)};}};\nconst src={status:get('Ad Status'),daily:get('Meta Daily'),today:get('Meta Today'),life:get('Meta Lifetime'),ghl:get('GHL Applicants'),ig:get('IG New Followers'),acct:get('Ad Account')};\nconst ok={status:Array.isArray(src.status.data),daily:Array.isArray(src.daily.data),today:Array.isArray(src.today.data),life:Array.isArray(src.life.data),ghl:Array.isArray(src.ghl.contacts),ig:Array.isArray(src.ig.data),acct:src.acct.account_status!==undefined};\nconst names={status:'ad status',daily:'daily results',today:\"today's delivery\",life:'total results',ghl:'GoHighLevel applications',ig:'Instagram followers',acct:'ad account status'};\nconst missing=Object.keys(ok).filter(k=>!ok[k]).map(k=>names[k]);\nconst act=(r,t)=>num(((r.actions||[]).find(x=>x.action_type===t)||{}).value);\nconst results=r=>(r.results||[]).reduce((s,x)=>s+num(((x.values||[])[0]||{}).value),0);\nconst sum=rows=>{const o={spend:0,impr:0,reach:0,clicks:0,v3:0,results:0};for(const r of rows){o.spend+=num(r.spend);o.impr+=num(r.impressions);o.reach+=num(r.reach);o.clicks+=num(r.inline_link_clicks);o.v3+=act(r,'video_view');o.results+=results(r);}return o;};\nconst rowsFor=(s,id,day)=>(ok[s]?src[s].data:[]).filter(r=>r.ad_id===id&&(!day||r.date_start===day));\nconst contacts=(ok.ghl?src.ghl.contacts:[]).filter(c=>c.id!=='FldQYu4XyADkrrT7UFWo'&&!/test/i.test(c.source||'')&&!/^<?test\\b/i.test(c.firstName||'')&&!/@meta\\.com$/i.test(c.email||''));\n\nconst alerts=[], ads=[];\nconst AS={1:'active',2:'disabled by Meta',3:'unpaid balance: Meta could not charge the card',7:'under risk review',8:'waiting on a payment',9:'in a payment grace period',101:'closed'};\nconst acctBad=ok.acct&&src.acct.account_status!==1;\nif(acctBad) alerts.push('The ad ACCOUNT is not active: '+(AS[src.acct.account_status]||('status '+src.acct.account_status))+'. No ads will run until this is fixed.');\nfor(const a of ok.status?src.status.data:[]){\n  const c=a.campaign||{}, s=a.adset||{};\n  if(!/deal lab|^jorge ig \\|/i.test(c.name||'')) continue;\n  const start=s.start_time?new Date(s.start_time):null, end=s.end_time?new Date(s.end_time):null;\n  const y=sum(rowsFor('daily',a.id,yday));\n  if(end&&end.getTime()<now.getTime()-30*H) continue;\n  if(!end&&a.effective_status!=='ACTIVE'&&y.spend===0) continue;\n  const t=sum(rowsFor('today',a.id)), l=sum(rowsFor('life',a.id));\n  const type=/^jorge ig/i.test(c.name)?'follow':'lead';\n  const key=(String(a.name).match(/\\bad\\d+[a-z]?\\b/i)||['ad'])[0].toLowerCase();\n  const title=type==='follow'?'Follow me ad':'Stop Guessing ad'; \n  const nm=key==='ad3'||key==='ad8'?title:String(a.name).split('|')[0].trim();\n  const es=a.effective_status;\n  const why=[...(a.issues_info||[]).map(i=>i.error_summary||i.error_message),...Object.values((a.ad_review_feedback||{}).global||{})].filter(Boolean).join(' ').slice(0,400);\n  let state,light;\n  const pre=start&&start>now, over=end&&end<=now;\n  if(['DISAPPROVED','WITH_ISSUES'].includes(es)){state=es==='DISAPPROVED'?'REJECTED by Meta':'Has a problem';light='red';alerts.push(nm+': '+state+'.'+(why?' Meta says: '+why:''));}\n  else if(over){state='Finished';light='grey';}\n  else if(/PAUSED/.test(es)){state='OFF (paused)';light='red';alerts.push(nm+' is switched off but is scheduled to be running.');}\n  else if(['PENDING_REVIEW','IN_PROCESS','PREAPPROVED'].includes(es)){state='In review at Meta';light='yellow';if(!pre)alerts.push(nm+' is still in review, so it is not showing yet.');}\n  else if(pre){state='Scheduled, starts '+label(start);light='yellow';}\n  else if(es==='ACTIVE'&&!ok.today){state='On (could not confirm delivery)';light='yellow';}\n  else if(es==='ACTIVE'&&t.impr>0){state='LIVE';light='green';}\n  else if(es==='ACTIVE'){state='On, but no views yet today';light='yellow';if(now-start>6*H)alerts.push(nm+' is on, but Meta shows no views yet today.');}\n  else{state=es;light='red';alerts.push(nm+': Meta status is '+es+'.');}\n  const daysRun=start?Math.max(0,(Math.min(now,end||now)-start)/(24*H)):0;\n  const budget=num(s.daily_budget||c.daily_budget)/100;\n  const totalDays=start&&end?Math.round((end-start)/(24*H)):null;\n  const mine=contacts.filter(x=>(x.tags||[]).includes('dl-ad-'+key)&&(!start||new Date(x.dateAdded)>=start));\n  const apps=type==='lead'?mine.length:null, appsY=type==='lead'?mine.filter(x=>etDate(x.dateAdded)===yday).length:null, booked=type==='lead'?mine.filter(x=>(x.tags||[]).includes('dl-booked')).length:null;\n  const res=type==='lead'?(ok.ghl?apps:l.results):l.results, resY=type==='lead'?(ok.ghl?appsY:y.results):y.results;\n  const cpr=res?l.spend/res:null, cprY=resY?y.spend/resY:null;\n  const ctr=l.impr?100*l.clicks/l.impr:0, hook=l.impr?100*l.v3/l.impr:0, freq=l.reach?l.impr/l.reach:0, cpm=l.impr?1000*l.spend/l.impr:0;\n  if(type==='lead'&&ok.ghl&&l.results>apps) alerts.push(nm+': Meta counted '+l.results+' form fills but GoHighLevel has '+apps+'. Check Meta for leads that did not come through.');\n  if(budget&&totalDays&&l.spend>budget*totalDays*1.05) alerts.push(nm+' has spent '+money(l.spend)+', over the planned '+money(budget*totalDays)+'.');\n  // verdict + recommendation from fixed rules; Claude explains, it does not decide\n  let verdict,rec;\n  const early=daysRun<3&&!over;\n  if(acctBad&&!over){verdict='Ad account problem';rec='Fix the ad account first: '+(AS[src.acct.account_status]||'check Ads Manager')+'.';}\n  else if(light==='red'){verdict='Not running';rec='Fix this first: '+state+'.';}\n  else if(l.impr<500){verdict='Too early to judge';rec='Leave it alone. There is not enough data yet.';}\n  else if(type==='follow'){\n    if(cpr===null){verdict='No profile visits yet';rec=early?'Give it until day 3 before changing anything.':'Stop it and test a new opening.';}\n    else if(cpr<=0.25){verdict='Good';rec=over?'Worth running again.':'Keep it running as is.';}\n    else if(cpr<=0.5){verdict='OK';rec=early?'Leave it alone until day 3.':'Keep it running, but plan a stronger opening for the next version.';}\n    else{verdict='Expensive';rec=early?'Watch it. Do not change it before day 3.':'Do not add money. Test a new opening.';}\n  }else{\n    if(!res){verdict=l.spend>=60?'Not working yet':'No applications yet';rec=l.spend>=60&&!early?'Do not add money. Change the offer or the opening before running it again.':'Give it until day 3 before changing anything.';}\n    else if(booked>0){verdict='Good';rec='Keep it running and work every application fast.';}\n    else{verdict='Getting applications, no booked calls yet';rec='Call every applicant today and book them by phone.';}\n  }\n  if(!early&&!over&&l.impr>=2000&&freq>2.5) alerts.push(nm+': the same people are seeing it too often ('+freq.toFixed(1)+' times each).');\n  ads.push({name:nm,type,state,light,verdict,rec,dayNumber:Math.min(Math.floor(daysRun)+1,totalDays||999),totalDays,finished:!!over,notStarted:!!pre,dailyBudget:budget,\n    resultName:type==='lead'?'applications':'profile visits',\n    yesterday:{spend:r2(y.spend),views:y.impr,clicks:y.clicks,results:resY,costPerResult:cprY===null?null:r2(cprY)},\n    todaySoFar:{spend:r2(t.spend),views:t.impr},\n    total:{spend:r2(l.spend),views:l.impr,clicks:l.clicks,results:res,costPerResult:cpr===null?null:r2(cpr),bookedCalls:booked,clickRatePct:r2(ctr),watched3sPct:Math.round(hook),timesSeenPerPerson:r2(freq),costPer1000Views:r2(cpm)}});\n}\nif(!ok.status) alerts.push('I could not reach Meta to confirm the ads are live. Check Ads Manager.');\nelse if(missing.length) alerts.push('Could not load: '+missing.join(', ')+'. Those numbers may be missing or zero below.');\nif(!ads.length&&ok.status) return [];\nlet followers=null;\nif(ok.ig){const v=((src.ig.data[0]||{}).values||[]);followers={last7Days:v.slice(-7).reduce((s,x)=>s+num(x.value),0),latestDay:v.length?num(v[v.length-1].value):null};}\nconst facts={reportDate:label(now),yesterday:label(now.getTime()-24*H),ads,newFollowersWholeAccount:followers,alerts,benchmarks:{profileVisitCost:'December boosts: $0.09 to $0.25 on the best ones',decemberStopGuessing:'$161.98 spent, 126 landing page visits, 0 applications, sent to a website instead of the in-app form'}};\nconst system=`You write the analysis section of Jorge's morning ad report. Jorge runs a real estate wholesaling company and a coaching program called Deal Lab. Plain, short, direct English, no jargon (say \"people who watched past 3 seconds\", not \"hook rate\"). No em dashes, no hype.\nRules: use ONLY numbers that appear in the data, exactly as given; never calculate new ones. The verdict and rec for each ad are already decided: explain them and never contradict them. If data is thin, say so plainly. Followers are for the whole account, so never credit them to an ad. Judge the follow ad on cost per profile visit, and the Stop Guessing ad on applications and booked calls. If an ad is not running, lead with that.\nReply with JSON only: {\"bottomLine\":\"1-2 sentences\",\"analysis\":[\"one short paragraph per ad\"],\"recommendations\":[\"1 to 3 concrete actions, most important first\"]}`;\nconst body={model:'claude-opus-5-6',max_tokens:4000,system,messages:[{role:'user',content:JSON.stringify(facts)}]};\nreturn [{json:{facts,body}}];\n"
+      }
+    },
+    {
+      "id": "claudeanalysis",
+      "name": "Claude Analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "anthropicApi": {
+          "id": "AVF4DwvkeWM44QB5",
+          "name": "Anthropic — Buying Hero"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "composeemail",
+      "name": "Compose Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const {facts}=$('Build Facts').first().json;\nconst esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');\nconst money=v=>v===null||v===undefined?'-':'$'+Number(v).toFixed(2), n=v=>v===null||v===undefined?'-':Number(v).toLocaleString('en-US');\nlet ai=null,aiNote='';\ntry{\n  const txt=($json.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');\n  const j=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));\n  if(!j.bottomLine||!Array.isArray(j.analysis)||!Array.isArray(j.recommendations)) throw new Error('shape');\n  // every dollar figure and percentage must exist in the data\n  const known=new Set((JSON.stringify(facts).match(/\\d[\\d,]*(?:\\.\\d+)?/g)||[]).map(x=>Number(x.replace(/,/g,''))));\n  const said=(JSON.stringify(j).match(/\\$\\d[\\d,]*(?:\\.\\d+)?|\\d+(?:\\.\\d+)?%/g)||[]).map(x=>Number(x.replace(/[$,%]/g,'')));\n  const bad=said.filter(x=>!known.has(x));\n  if(bad.length) throw new Error('unverified numbers '+bad.join(','));\n  ai=j;\n}catch(e){aiNote=String(e.message||e).slice(0,120);}\nconst live=facts.ads.filter(a=>a.light==='green').length, due=facts.ads.filter(a=>!a.finished&&!a.notStarted).length;\nif(!ai) ai={bottomLine:facts.ads.map(a=>a.name+': '+a.verdict+'.').join(' ')||'No ad data today.',analysis:[],recommendations:facts.ads.map(a=>a.name+': '+a.rec)};\nconst status=due?`${live} of ${due} live`:facts.ads.some(a=>a.notStarted)?'scheduled, not started yet':facts.ads.length?'run finished':'live status unknown';\nconst col={green:'#2e7d32',yellow:'#b26a00',red:'#c62828',grey:'#666'};\nconst spendY=facts.ads.reduce((s,a)=>s+a.yesterday.spend,0), spendT=facts.ads.reduce((s,a)=>s+a.total.spend,0);\nconst card=a=>{const row=(l,y,t)=>`<tr><td style=\"padding:5px 0;color:#555\">${l}</td><td style=\"padding:5px 0;text-align:right\">${y}</td><td style=\"padding:5px 0;text-align:right\">${t}</td></tr>`;\nreturn `<div style=\"border:1px solid #ddd;border-radius:8px;padding:14px 16px;margin:0 0 14px\"><div style=\"font-size:16px\"><b>${esc(a.name)}</b> &nbsp;<b style=\"color:${col[a.light]}\">${esc(a.state)}</b></div>\n<div style=\"color:#555;margin:2px 0 8px\">${a.notStarted||a.finished?'':`Day ${a.dayNumber}${a.totalDays?' of '+a.totalDays:''} &middot; `}${money(a.dailyBudget)}/day &middot; Verdict: <b style=\"color:#222\">${esc(a.verdict)}</b></div>\n<table style=\"width:100%;border-collapse:collapse;font-size:14px\"><tr><th></th><th style=\"text-align:right;color:#888;font-weight:normal\">Yesterday</th><th style=\"text-align:right;color:#888;font-weight:normal\">Total</th></tr>\n${row('Spent',money(a.yesterday.spend),money(a.total.spend))}${row(a.type==='lead'?'Applications':'Profile visits',n(a.yesterday.results),n(a.total.results))}${row(a.type==='lead'?'Cost per application':'Cost per visit',money(a.yesterday.costPerResult),money(a.total.costPerResult))}${a.type==='lead'?row('Booked calls','',n(a.total.bookedCalls)):''}${row('Times shown',n(a.yesterday.views),n(a.total.views))}${row('Clicked','',a.total.clickRatePct+'%')}${row('Watched past 3 seconds','',a.total.watched3sPct+'%')}</table></div>`;};\nconst f=facts.newFollowersWholeAccount;\nconst html=`<div style=\"font-family:Arial,sans-serif;font-size:15px;line-height:1.45;color:#222;max-width:600px\">\n<h2 style=\"margin:0 0 6px\">Ads report: ${esc(facts.reportDate)}</h2>\n<p style=\"margin:0 0 12px\"><b>Ads: ${status}.</b> ${money(spendY)} spent yesterday, ${money(spendT)} total.</p>\n${facts.alerts.length?`<div style=\"background:#fdecea;border-left:4px solid #c62828;padding:10px 12px;margin:0 0 14px\"><b>Needs attention</b><br>${facts.alerts.map(esc).join('<br>')}</div>`:''}\n<p style=\"margin:0 0 14px\">${esc(ai.bottomLine)}</p>\n<h3 style=\"margin:0 0 6px\">What to do</h3><ol style=\"margin:0 0 16px;padding-left:20px\">${ai.recommendations.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>\n${facts.ads.map(card).join('')}\n${ai.analysis.length?`<h3 style=\"margin:0 0 6px\">Analysis</h3>${ai.analysis.map(x=>`<p style=\"margin:0 0 10px\">${esc(x)}</p>`).join('')}`:''}\n${f?`<p style=\"margin:0 0 10px\">New Instagram followers, whole account: <b>${n(f.latestDay)}</b> on the latest day, <b>${n(f.last7Days)}</b> over the last 7 days.</p>`:''}\n<p style=\"color:#888;font-size:12px\">Applications are counted in GoHighLevel. ${aiNote?'Written analysis was unavailable today, so this uses the standard rules.':''}</p></div>`;\nconst subject=(facts.alerts.length?'ACTION NEEDED: ':'')+`Ads ${facts.reportDate}: ${status}, ${money(spendY)} spent yesterday`;\nreturn [{json:{subject,html,aiNote}}];\n"
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/conversations/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-04-15"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({type:\"Email\", contactId:\"FldQYu4XyADkrrT7UFWo\", subject:$json.subject, html:$json.html}) }}",
+        "options": {}
+      },
+      "name": "Email Jorge",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2420,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ZLBSI9HFJzRmmIWi",
+          "name": "Header Auth account"
+        }
+      }
     }
-   }
+  ],
+  "connections": {
+    "Daily 8 AM ET": {
+      "main": [
+        [
+          {
+            "node": "Ad Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ad Status": {
+      "main": [
+        [
+          {
+            "node": "Meta Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meta Daily": {
+      "main": [
+        [
+          {
+            "node": "Meta Today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meta Today": {
+      "main": [
+        [
+          {
+            "node": "Meta Lifetime",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meta Lifetime": {
+      "main": [
+        [
+          {
+            "node": "Ad Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ad Account": {
+      "main": [
+        [
+          {
+            "node": "IG New Followers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG New Followers": {
+      "main": [
+        [
+          {
+            "node": "GHL Applicants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GHL Applicants": {
+      "main": [
+        [
+          {
+            "node": "Build Facts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Facts": {
+      "main": [
+        [
+          {
+            "node": "Claude Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Analysis": {
+      "main": [
+        [
+          {
+            "node": "Compose Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Email": {
+      "main": [
+        [
+          {
+            "node": "Email Jorge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
   }
- ],
- "connections": {
-  "Daily 8 AM ET": {
-   "main": [
-    [
-     {
-      "node": "Meta Yesterday",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Meta Yesterday": {
-   "main": [
-    [
-     {
-      "node": "Meta Lifetime",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Meta Lifetime": {
-   "main": [
-    [
-     {
-      "node": "GHL Applicants",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "GHL Applicants": {
-   "main": [
-    [
-     {
-      "node": "Build Report",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Build Report": {
-   "main": [
-    [
-     {
-      "node": "Anything to report?",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Anything to report?": {
-   "main": [
-    [
-     {
-      "node": "Email Jorge",
-      "type": "main",
-      "index": 0
-     }
-    ],
-    []
-   ]
-  }
- }
 }
